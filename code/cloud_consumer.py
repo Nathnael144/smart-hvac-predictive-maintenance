@@ -42,6 +42,7 @@ class RejectedBatch(Exception):
 
 
 def unpack_record(payload: bytes) -> dict:
+    """Turns one 25-byte MQTT payload into a record and adds a unique timestamp."""
     global _last_ts_ns
     unit_id, t_ret, t_sup, q_air, p_fan, u_vlv, alert_flag = struct.unpack(STRUCT_FMT, payload)
     # InfluxDB overwrites points that share a series and timestamp, so timestamps must be unique.
@@ -61,6 +62,7 @@ def unpack_record(payload: bytes) -> dict:
 
 
 def to_line_protocol(rec: dict) -> str:
+    """Formats one record as text in the InfluxDB line protocol."""
     # InfluxDB has no NaN/Inf, so a failed sensor reading is left out of the point
     fields = [f"{k}={float(rec[k])}" for k in FLOAT_FIELDS if math.isfinite(rec[k])]
     fields.append(f"alert_flag={int(rec['alert_flag'])}i")
@@ -107,6 +109,7 @@ class TelemetryBuffer:
         self.spilled = self.written = 0
 
     def add(self, rec: dict) -> None:
+        """Stores one record in RAM, or on disk when RAM is full."""
         with self.lock:
             if len(self.ram) < self.max_ram:
                 self.ram.append(rec)
@@ -145,6 +148,7 @@ class TelemetryBuffer:
                 self.ram.clear()
 
     def _write(self, batch: list) -> bool:
+        """Sends one batch. Records that the database refuses are saved to a separate file."""
         if self.stopping.is_set():
             return False
         try:
@@ -158,6 +162,7 @@ class TelemetryBuffer:
         return ok
 
     def _replay_disk(self) -> bool:
+        """Sends the records saved on disk. Returns False if the database is unavailable."""
         while True:
             # Move the overflow aside so that new overflow goes to a fresh file during the replay
             if not os.path.exists(self.replay_path):
@@ -182,6 +187,7 @@ class TelemetryBuffer:
 
     @staticmethod
     def _parse(lines: list) -> tuple:
+        """Splits saved lines into usable records and damaged lines."""
         batch, unusable = [], []
         for line in lines:
             try:
@@ -194,6 +200,7 @@ class TelemetryBuffer:
 
     @staticmethod
     def _append(path: str, lines: list) -> None:
+        """Adds lines to the end of a file."""
         with open(path, "a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
 
@@ -256,6 +263,7 @@ def run_dry_run_test(n_packets: int = 300) -> None:
 
 
 def start_consumer():
+    """Receives MQTT messages and stores them in InfluxDB until the program is stopped."""
     if not mqtt:
         logging.error("Install paho-mqtt (`pip install paho-mqtt`) to run live broker consumer.")
         return

@@ -701,6 +701,7 @@ def run_module_iii_ai_xai_rul(df: pd.DataFrame, seed: int = 42) -> Dict[str, Any
     )
 
     def fit_quantile(q_val: float, mask: np.ndarray) -> HistGradientBoostingRegressor:
+        """Trains one model that predicts the given quantile of remaining life (0.5 = median)."""
         return HistGradientBoostingRegressor(
             loss="quantile",
             quantile=q_val,
@@ -770,6 +771,8 @@ def run_module_iii_ai_xai_rul(df: pd.DataFrame, seed: int = 42) -> Dict[str, Any
 
 @dataclass
 class NetProfile:
+    """Simulated network settings (delay, jitter, loss) of one control option, S1 to S4."""
+
     key: str
     short: str
     label: str
@@ -792,6 +795,8 @@ NET_PROFILES = [
 
 
 class RoomThermalModel:
+    """Simple room model: outdoor heat enters through the walls and the HVAC unit heats or cools."""
+
     def __init__(
         self,
         initial_temp_c: float = 28.0,
@@ -811,6 +816,7 @@ class RoomThermalModel:
         self.energy_kwh = 0.0
 
     def step(self, dt: float, cmd_pct: float, disturbance: float = 0.0) -> float:
+        """Moves the room forward by dt and returns the new temperature. cmd_pct: -100 = full cooling."""
         cmd_pct = float(np.clip(cmd_pct, -100.0, 100.0))
         alpha = min(1.0, dt / max(0.05, self.tau))
         self.actual_pct += alpha * (cmd_pct - self.actual_pct)
@@ -822,12 +828,15 @@ class RoomThermalModel:
 
 
 class PIDController:
+    """Standard PID controller, used by the cable, Wi-Fi and cloud options (S1 to S3)."""
+
     def __init__(self, kp: float = 55.0, ki: float = 14.0, kd: float = 12.0):
         self.kp, self.ki, self.kd = kp, ki, kd
         self.integral = 0.0
         self.prev_err = None
 
     def compute(self, sp: float, meas: float, dt: float) -> float:
+        """Returns the HVAC command in percent from the setpoint sp and the measured temperature."""
         err = sp - meas
         self.integral = float(np.clip(self.integral + err * dt, -8.0, 8.0))
         deriv = 0.0 if self.prev_err is None else (err - self.prev_err) / max(1e-3, dt)
@@ -836,6 +845,8 @@ class PIDController:
 
 
 class EdgePredictiveController:
+    """Edge controller (S4): PID feedback plus a feed-forward term for the outdoor heat."""
+
     def __init__(self, kp: float = 52.0, ki: float = 8.0, kd: float = 26.0, R_est: float = 3.2, max_kw: float = 10.5):
         self.kp, self.ki, self.kd = kp, ki, kd
         self.R_est, self.max_kw = R_est, max_kw
@@ -844,6 +855,7 @@ class EdgePredictiveController:
         self.t_est = None
 
     def compute(self, sp: float, meas: float, t_out: float, dt: float) -> float:
+        """Returns the HVAC command in percent, using a smoothed temperature reading."""
         self.t_est = meas if self.t_est is None else 0.92 * meas + 0.08 * self.t_est
         err = sp - self.t_est
         if abs(err) < 1.8:
@@ -856,6 +868,7 @@ class EdgePredictiveController:
 
 
 def sample_net(prof: NetProfile, rng: np.random.Generator, extra_cong: float = 0.0) -> Tuple[float, bool]:
+    """Simulates one network message. Returns its round-trip time in ms and whether it was lost."""
     if prof.key == "S4":
         loss = prof.base_loss + 0.02 * extra_cong
         lat_fac = 1.0 + 0.10 * extra_cong
@@ -1467,6 +1480,7 @@ def plot_fig1(
     mod2: Dict[str, Any],
     show_plots: bool = True,
 ) -> Path:
+    """Draws Figure 1: sensor data, clustering, edge screening, bandwidth and storage."""
     fig, axes = plt.subplots(2, 3, figsize=(16.5, 9.5), dpi=90)
     fig.suptitle(
         "Endterm Part 1 (Modules I–II): Physics Telemetry, HEAT Clustering, Edge RbyE + Binary MQTT & Big Data Storage",
@@ -1597,6 +1611,7 @@ def plot_fig1(
 
 
 def plot_fig2(mod3: Dict[str, Any], show_plots: bool = True) -> Path:
+    """Draws Figure 2: AI model comparison, confusion matrix, feature importance and remaining life."""
     fig, axes = plt.subplots(2, 3, figsize=(16.5, 9.5), dpi=90)
     fig.suptitle(
         "Endterm Part 2 (Module III): Anti-Poisoning Defense, 7-Model AI Benchmark, XAI & Probabilistic RUL",
@@ -1722,6 +1737,7 @@ def plot_fig2(mod3: Dict[str, Any], show_plots: bool = True) -> Path:
 
 
 def plot_fig3(mod4: Dict[str, Any], show_plots: bool = True) -> Path:
+    """Draws Figure 3: network delay, room control and the 80-person crowd."""
     fig, axes = plt.subplots(2, 3, figsize=(16.5, 9.5), dpi=90)
     fig.suptitle(
         "Endterm Part 3 (Module IV): Distance-Based Closed-Loop HVAC Control & Big Data ML Predictive Pre-Cooling",
@@ -1833,6 +1849,7 @@ def plot_fig3(mod4: Dict[str, Any], show_plots: bool = True) -> Path:
 
 
 def plot_fig4(mod56: Dict[str, Any], show_plots: bool = True) -> Path:
+    """Draws Figure 4: cloud cost, queue, server policy, database outage and payback."""
     fig, axes = plt.subplots(2, 3, figsize=(16.5, 9.5), dpi=90)
     fig.suptitle(
         "Endterm Part 4 (Modules V–VI): SOA Cloud Economics, Bellman DP Control, Chaos Resilience & 52-Week ROI",
@@ -2072,6 +2089,7 @@ def plot_focused_report_figures(
 # ==============================================================================
 
 def main() -> None:
+    """Runs all six modules, draws the six figures and saves the results as JSON."""
     parser = argparse.ArgumentParser(
         description="Smart HVAC Predictive Maintenance — Master 6-Module Pipeline & Graph Generator"
     )
