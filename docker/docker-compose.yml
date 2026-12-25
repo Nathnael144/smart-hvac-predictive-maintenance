@@ -34,7 +34,7 @@ services:
       - FCU_UNIT_ID=101
     volumes:
       - ../code:/app
-    command: sh -c "pip install -q paho-mqtt==2.1.0 && python /app/edge_gateway.py --cycles 300 --interval 0.1"
+    command: sh -c "pip install -q paho-mqtt==2.1.0 && sleep 20 && python /app/edge_gateway.py --cycles 3000 --interval 0.1 --units 3 --fault filter"
 
   cloud_consumer:
     image: python:3.10-slim
@@ -53,6 +53,15 @@ services:
       - spillover_data:/data
     # exec lets Python receive the stop signal and save unsent records
     command: sh -c "pip install -q paho-mqtt==2.1.0 && exec python /app/cloud_consumer.py"
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: hvac_grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - influxdb
+    restart: unless-stopped
 
 volumes:
   mosquitto_data:
