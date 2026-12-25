@@ -4,7 +4,7 @@ Master Reproducible End-to-End Pipeline for the Endterm Project:
 "Predictive Maintenance of HVAC Equipment Using IoT and Big Data Analytics"
 
 Reproduces all 6 engineering modules end-to-end from scratch with fixed seeds:
-  - Module I:   49-scenario LBNL FCU dataset (49,000 rows), 6 physics-informed features,
+  - Module I:   49-scenario simulated FCU dataset (49,000 rows), 6 physics-informed features,
                 HEAT soft-constrained clustering [6, 12], and Big Data storage benchmark.
   - Module II:  Edge Modified MAD Z-score screening, Report-by-Exception (RbyE) deadband
                 filtering, and 25-byte binary struct packing (<IfffffB, 51 B as an MQTT PUBLISH).
@@ -118,13 +118,14 @@ ALL_FEATURES = RAW_FEATURES + PHYS_FEATURES
 
 
 # ==============================================================================
-# MODULE I: 49-SCENARIO LBNL FCU CORPUS, PHYSICS FEATURES, HEAT & STORAGE BENCH
+# MODULE I: 49-SCENARIO SIMULATED FCU CORPUS, PHYSICS FEATURES, HEAT & STORAGE BENCH
 # ==============================================================================
 
 def generate_lbnl_fcu_dataset(steps_per_scen: int = 1000, seed: int = 42) -> pd.DataFrame:
     """
-    Generates the 49-scenario LBNL FCU multivariate dataset (49,000 rows x 14 features)
-    spanning 6 fault families with physically grounded thermodynamic & hydraulic dynamics.
+    Generates the 49-scenario simulated FCU multivariate dataset (49,000 rows x 14 features).
+    Fault types are inspired by the LBNL fan coil unit dataset; no LBNL measurements are used.
+    Rows span 6 fault families with physically grounded thermodynamic & hydraulic dynamics.
     """
     rng = np.random.default_rng(seed)
     frames: List[pd.DataFrame] = []
@@ -1697,7 +1698,7 @@ def plot_fig2(mod3: Dict[str, Any], show_plots: bool = True) -> Path:
     ax.set_title("(11) Explainable AI (XAI): Permutation Feature Importance")
     ax.grid(True, axis="x", linestyle="--", alpha=0.35)
 
-    # (12) Fleet-Wide RUL Triage Map (All 49 LBNL Scenarios)
+    # (12) Fleet-Wide RUL Triage Map (All 49 Simulated Scenarios)
     ax = axes[1, 2]
     sdf = mod3["scen_rul_df"].sort_values("scenario_id")
     bar_cols = [fam_colors[int(fid)] for fid in sdf["family_id"]]
@@ -1705,9 +1706,9 @@ def plot_fig2(mod3: Dict[str, Any], show_plots: bool = True) -> Path:
     ax.axhline(120, color="#dc2626", linestyle="--", linewidth=1.6, label="Urgent SLA Dispatch (<120 h)")
     ax.axhline(360, color="#f59e0b", linestyle=":", linewidth=1.6, label="Preventive Inspection (<360 h)")
     ax.set_ylim(0, 790)
-    ax.set_xlabel("LBNL FCU Scenario ID (1–49)")
+    ax.set_xlabel("Simulated FCU Scenario ID (1–49)")
     ax.set_ylabel("Predicted Mean RUL (Hours)")
-    ax.set_title("(12) Fleet RUL Triage Map (49 LBNL Scenarios)")
+    ax.set_title("(12) Fleet RUL Triage Map (49 Simulated Scenarios)")
     ax.grid(True, axis="y", linestyle="--", alpha=0.35)
     ax.legend(loc="upper right", fontsize=7.8, framealpha=0.95)
 
@@ -2093,7 +2094,7 @@ def main() -> None:
     print("=" * 78)
 
     # Module I
-    print("[Module I]   Generating 49-scenario LBNL FCU dataset (49,000 rows, 14 features)...")
+    print("[Module I]   Generating 49-scenario simulated FCU dataset (49,000 rows, 14 features)...")
     df = generate_lbnl_fcu_dataset(steps_per_scen=1000, seed=42)
     ward_counts, heat_counts = run_heat_soft_constrained_clustering(df, k=6, c_min=6, c_max=12)
     storage_bench = run_storage_benchmark(df)
