@@ -9,15 +9,15 @@
     },
     "Raw CSV": {
       "size_mb": 4.77,
-      "read_s": 0.057
+      "read_s": 0.058
     },
     "GZIP CSV": {
       "size_mb": 1.73,
-      "read_s": 0.11
+      "read_s": 0.077
     },
     "Parquet (Zlib)": {
       "size_mb": 1.33,
-      "read_s": 0.025
+      "read_s": 0.015
     }
   },
   "storage_columnar_format": "Parquet (Zlib)",
@@ -89,7 +89,7 @@
       "f1": 99.12,
       "f1_fold_std": 0.89,
       "auc": 100.0,
-      "inf_ms": 0.02
+      "inf_ms": 0.03
     },
     {
       "model": "6. Extra Trees (6-Cls)",
@@ -152,6 +152,9 @@
   "rul_mae_h": 33.97,
   "rul_mae_faulty_units_h": 30.67,
   "rul_r2": 0.8667,
+  "rul_urgent_windows": 139,
+  "rul_urgent_detected_pct": 55.4,
+  "rul_urgent_bias_h": 44.1,
   "rul_pi80_coverage_pct": 78.1,
   "net_bench": {
     "S1: Local Cable": {

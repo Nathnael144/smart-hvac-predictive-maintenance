@@ -44,6 +44,11 @@
   xleftmargin=10pt
 }
 
+\makeatletter
+% IEEEtran's caption box hides the second line of listing captions behind the code frame
+\def\lst@makecaption#1#2{\noindent\parbox[t]{\linewidth}{\footnotesize #1.\enspace #2\strut}\par\vskip 10pt}
+\makeatother
+
 \title{Software Architecture and End-to-End Implementation of an Industrial IoT and Big Data System for Smart HVAC Predictive Maintenance and Edge AI Control}
 
 \author{
@@ -57,7 +62,7 @@
 \maketitle
 
 \begin{abstract}
-Commercial Heating, Ventilation, and Air Conditioning (HVAC) equipment accounts for over 40\% of building energy demand, yet Fan Coil Unit (FCU) faults---valve leakage, coil fouling, filter blockage, and sensor bias---frequently remain masked by closed-loop PID controllers until catastrophic failure. Moving beyond conceptual prototypes, this report details the complete software architecture, protocol design, algorithmic implementation, and containerized deployment of a six-module Industrial IoT (IIoT) and Big Data platform for HVAC Predictive Maintenance (PdM) and real-time control. The system is implemented as a reproducible Python and Docker stack comprising: (1) a 49,000-row LBNL FCU physics feature pipeline, HEAT soft-constrained clustering, and Apache Parquet (Zlib) columnar storage (\textbf{-89.1\%} disk footprint, \textbf{13~ms} full scan); (2) a production Edge Gateway (\texttt{edge\_gateway.py}) combining Modified MAD $Z$-score screening, Report-by-Exception (RbyE) deadband filtering, and 29-byte binary \texttt{struct} MQTT framing (\textbf{-99.81\%} wire bandwidth, 3/3 critical spikes preserved); (3) a seven-model AI benchmark with anti-poisoning validation, XAI permutation importance, and split-conformalized Quantile Gradient Boosting RUL estimation (\textbf{99.89\%} 6-class Macro-F1, \textbf{18.27~h} RUL MAE); (4) an Edge AI predictive pre-cooling controller eliminating Cloud WAN hunting (\textbf{0.35$^\circ$C} overshoot, \textbf{+1.36$^\circ$C} 80-person surge cap); and (5) an asynchronous disk-spillover Cloud Consumer (\texttt{cloud\_consumer.py}), exact Bellman Dynamic Programming (DP) Service-Oriented Architecture (SOA) router exporting \texttt{soa\_routing\_policy.xml}, and Docker Compose stack (\textbf{-93.33\%} cloud SLA cost, \textbf{0\%} loss during a 30-second InfluxDB outage, \textbf{14.5-week} 50-FCU campus payback).
+Commercial Heating, Ventilation, and Air Conditioning (HVAC) equipment accounts for over 40\% of building energy demand, yet Fan Coil Unit (FCU) faults---valve leakage, coil fouling, filter blockage, and sensor bias---frequently remain masked by closed-loop PID controllers until catastrophic failure. Moving beyond conceptual prototypes, this report details the complete software architecture, protocol design, algorithmic implementation, and containerized deployment of a six-module Industrial IoT (IIoT) and Big Data platform for HVAC Predictive Maintenance (PdM) and real-time control. The system is implemented as a reproducible Python and Docker stack comprising: (1) a 49,000-row LBNL FCU physics feature pipeline, HEAT soft-constrained clustering, and Apache Parquet (Zlib) columnar storage (\textbf{-89.3\%} disk footprint, \textbf{15~ms} full scan); (2) a production Edge Gateway (\texttt{edge\_gateway.py}) combining Modified MAD $Z$-score screening, Report-by-Exception (RbyE) deadband filtering, and binary \texttt{struct} payloads in 51-byte MQTT packets (\textbf{-99.66\%} wire bandwidth, 3/3 critical spikes preserved); (3) a seven-model AI benchmark with anti-poisoning validation, XAI permutation importance, and split-conformalized Quantile Gradient Boosting RUL estimation (\textbf{99.13\%} 6-class Macro-F1 and \textbf{33.97~h} RUL MAE, cross-validated on fault units unseen in training); (4) an Edge AI predictive pre-cooling controller eliminating Cloud WAN hunting (\textbf{0.35$^\circ$C} overshoot, \textbf{+1.36$^\circ$C} 80-person surge cap); and (5) an asynchronous disk-spillover Cloud Consumer (\texttt{cloud\_consumer.py}), exact Bellman Dynamic Programming (DP) Service-Oriented Architecture (SOA) router exporting \texttt{soa\_routing\_policy.xml}, and Docker Compose stack (\textbf{-93.33\%} cloud SLA cost, \textbf{0\%} loss in a simulated 30-second InfluxDB outage, \textbf{14.5-week} 50-FCU campus payback).
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -73,16 +78,18 @@ To solve all four bottlenecks in executable software, our Endterm repository is 
 \centering
 \caption{Production Codebase Structure and Module-to-Implementation Mapping}
 \label{tab:codebase}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llll@{}}
 \toprule
 \textbf{Module} & \textbf{Source File} & \textbf{Key Implemented Components} & \textbf{Verified Artifact / Metric} \\ \midrule
-Mod.~I: Data \& Storage & \texttt{code/run\_full\_endterm\_pipeline.py} & \texttt{generate\_lbnl\_fcu\_dataset()}, HEAT clustering, Parquet bench & 49,000 rows; 1.36~MB Parquet (-89.1\%) \\
-Mod.~II: Edge Gateway & \texttt{code/edge\_gateway.py} & \texttt{compute\_mad\_z()}, RbyE deadband, \texttt{struct.pack('<IfffffB')} & 29~B/pkt; -99.81\% wire BW; 3/3 spikes \\
-Mod.~III: AI \& RUL & \texttt{code/run\_full\_endterm\_pipeline.py} & 7 models, 0--35\% poisoning loop, XAI, CQR Quantile GBDT & 99.89\% Macro-F1; 18.27~h RUL MAE \\
+Mod.~I: Data \& Storage & \texttt{code/run\_full\_endterm\_pipeline.py} & \texttt{generate\_lbnl\_fcu\_dataset()}, HEAT clustering, Parquet bench & 49,000 rows; 1.33~MB Parquet (-89.3\%) \\
+Mod.~II: Edge Gateway & \texttt{code/edge\_gateway.py} & \texttt{compute\_mad\_z()}, RbyE deadband, \texttt{struct.pack('<IfffffB')} & 51~B/pkt; -99.66\% wire BW; 3/3 spikes \\
+Mod.~III: AI \& RUL & \texttt{code/run\_full\_endterm\_pipeline.py} & 7 models, 0--35\% poisoning loop, XAI, CQR Quantile GBDT & 99.13\% Macro-F1; 33.97~h RUL MAE \\
 Mod.~IV: Edge Control & \texttt{code/run\_full\_endterm\_pipeline.py} & \texttt{RoomThermalModel}, \texttt{EdgePredictiveController}, GBDT load & 0.35$^\circ$C overshoot; +1.36$^\circ$C surge cap \\
-Mod.~V: Cloud \& SOA & \texttt{code/cloud\_consumer.py}, DP solver & \texttt{unpack\_record()}, RAM \texttt{deque} + disk spillover, \texttt{solve\_bellman\_dp\_soa()} & \texttt{soa\_routing\_policy.xml}; 0\% loss \\
+Mod.~V: Cloud \& SOA & \texttt{code/cloud\_consumer.py}, DP solver & \texttt{TelemetryBuffer}, RAM \texttt{deque} + disk spillover, \texttt{solve\_bellman\_dp\_soa()} & \texttt{soa\_routing\_policy.xml}; 0\% loss (sim.) \\
 Mod.~VI: Deployment & \texttt{docker/docker-compose.yml}, \texttt{mosquitto.conf} & Mosquitto 2.0 + InfluxDB 1.8 + Edge/Cloud Python containers & -93.33\% SLA cost; 14.5-wk ROI \\ \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table*}
 
 \section{Module I: Physics Feature Pipeline, HEAT Clustering, and Columnar Storage}
@@ -101,19 +108,19 @@ These domain features expose hidden faults that PID loops mask: filter blockage 
 \subsection{HEAT Soft-Constrained Clustering and Storage Benchmark}
 Following HEAT~\cite{heat2025}, the 49 standardized scenario embeddings are first grouped via Ward hierarchical linkage (\texttt{scipy.cluster.hierarchy.linkage}), producing unbalanced cluster sizes $[5, 12, 6, 5, 15, 6]$. Our soft-constrained rebalancing loop iteratively migrates boundary scenarios with minimum centroid distance penalty $\Delta d = \|x_i - \mu_{\text{target}}\|_2 - \|x_i - \mu_{\text{src}}\|_2$ until every cluster satisfies $[C_{\min}, C_{\max}] = [6, 12]$, converging cleanly to $[6, 12, 7, 6, 12, 6]$.
 
-For Big Data persistence, we benchmarked disk footprint and full-scan read latency across all 49,000 rows (14 float features + indices) using \texttt{pandas} and \texttt{pyarrow} (Table~\ref{tab:wire_storage}, bottom). Columnar Apache Parquet with Zlib compression shrinks storage from 12.43~MB (Raw JSON) to \textbf{1.36~MB} (\textbf{-89.1\%}) while cutting full-table read latency from 400~ms to \textbf{13~ms} (31$\times$ faster than JSON and 6$\times$ faster than CSV).
+For Big Data persistence, we benchmarked disk footprint and full-scan read latency across all 49,000 rows (14 float features + indices) using \texttt{pandas} and \texttt{pyarrow} (Table~\ref{tab:wire_storage}, bottom). Columnar Apache Parquet with Zlib compression shrinks storage from 12.43~MB (Raw JSON) to \textbf{1.33~MB} (\textbf{-89.3\%}) while cutting full-table read latency from 240~ms to \textbf{15~ms} (about 16$\times$ faster than JSON and 4$\times$ faster than CSV). Read times come from a single run and vary between machines and runs.
 
 \section{Module II: Edge Gateway Protocol and Binary MQTT Implementation}
 Traditional BMS-to-cloud gateways transmit verbose 442-byte JSON payloads over HTTP/REST on every 100~ms PLC poll. In \texttt{code/edge\_gateway.py}, we replace synchronous JSON streaming with a three-stage Edge pipeline: (1) real-time Modified MAD $Z$-score calculation calibrated on verified healthy medians; (2) Report-by-Exception (RbyE) deadband suppression ($|\Delta T_{\text{ret}}| < 0.45^\circ\text{C}$ and $|\Delta \text{SFP}| < 0.03$) with immediate anomaly override whenever $Z_{\text{MAD}} > 2.20$; and (3) zero-overhead little-endian binary serialization using Python's \texttt{struct} format \texttt{<IfffffB}.
 
 \begin{table}[htbp]
 \centering
-\caption{29-Byte Binary Wire Frame (\texttt{<IfffffB}) \& 49k-Row Storage Benchmark}
+\caption{51-Byte MQTT Packet with Binary Payload (\texttt{<IfffffB}) \& 49k-Row Storage Benchmark}
 \label{tab:wire_storage}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccl@{}}
 \toprule
-\multicolumn{5}{c}{\textbf{Part A: Edge Binary MQTT Wire Frame (25~B Payload + 4~B Header = 29~B)}} \\ \midrule
+\multicolumn{5}{c}{\textbf{Part A: Edge Binary Payload (25~B Payload + 26~B MQTT Header and Topic = 51~B)}} \\ \midrule
 \textbf{Field} & \textbf{C Type} & \textbf{Offset} & \textbf{Size} & \textbf{Physical Meaning} \\ \midrule
 \texttt{unit\_id} & \texttt{uint32} (\texttt{I}) & 0--3 & 4~B & Unique FCU PLC Identifier \\
 \texttt{T\_ret, T\_sup} & \texttt{float32} (\texttt{ff}) & 4--11 & 8~B & Return \& Supply Air Temp ($^\circ$C) \\
@@ -122,18 +129,18 @@ Traditional BMS-to-cloud gateways transmit verbose 442-byte JSON payloads over H
 \texttt{alert\_flag} & \texttt{uint8} (\texttt{B}) & 24 & 1~B & MAD Anomaly Override Bit (0/1) \\ \midrule
 \multicolumn{5}{c}{\textbf{Part B: Big Data Storage Benchmark (49,000 Rows $\times$ 14 Features)}} \\ \midrule
 \textbf{Format} & \textbf{Size (MB)} & \textbf{Read (s)} & \textbf{vs. JSON} & \textbf{Engineering Role} \\ \midrule
-Raw JSON & 12.43 & 0.400 & Baseline & Legacy REST/NoSQL ingestion \\
-Raw CSV & 4.77 & 0.079 & -61.6\% & Plain archival export \\
-GZIP CSV & 1.73 & 0.103 & -86.1\% & Cold compressed backup \\
-\textbf{Parquet (Zlib)} & \textbf{1.36} & \textbf{0.013} & \textbf{-89.1\%} & \textbf{Analytical columnar lake} \\ \bottomrule
+Raw JSON & 12.43 & 0.240 & Baseline & Legacy REST/NoSQL ingestion \\
+Raw CSV & 4.77 & 0.058 & -61.6\% & Plain archival export \\
+GZIP CSV & 1.73 & 0.077 & -86.1\% & Cold compressed backup \\
+\textbf{Parquet (Zlib)} & \textbf{1.33} & \textbf{0.015} & \textbf{-89.3\%} & \textbf{Analytical columnar lake} \\ \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-Listing~\ref{lst:edge} presents the exact core screening and binary packing implementation executed on the Edge container. Across 240 polling cycles containing three injected critical fault spikes (cycles 60, 140, 220), RbyE drops \textbf{97.08\%} of steady-state packets, and binary framing compounds total wire traffic reduction to \textbf{99.81\%} (103.59~KB $\to$ 0.20~KB) while preserving \textbf{3/3 (100\%)} critical fault spikes (Fig.~\ref{fig:impl1}a).
+Listing~\ref{lst:edge} presents the exact core screening and binary packing implementation executed on the Edge container. Across 240 polling cycles containing three injected critical fault spikes (cycles 60, 140, 220), RbyE drops \textbf{97.08\%} of steady-state packets, and binary framing compounds total wire traffic reduction to \textbf{99.66\%} (103.59~KB $\to$ 0.35~KB) while preserving \textbf{3/3 (100\%)} critical fault spikes (Fig.~\ref{fig:impl1}a). Each MQTT~3.1.1 QoS~0 packet is 51~bytes: a 2-byte fixed header, a 2-byte topic length, the 22-byte topic name, and the 25-byte payload. TCP/IP headers are not counted.
 
-\begin{lstlisting}[language=Python,caption={Production Edge MAD Screening, RbyE Deadband, and 29-Byte Binary MQTT Packing (\texttt{code/edge\_gateway.py}).},label={lst:edge}]
-STRUCT_FMT = "<IfffffB"  # 25B payload + 4B MQTT header = 29B
+\begin{lstlisting}[language=Python,caption={Production Edge MAD Screening, RbyE Deadband, and Binary MQTT Packing (\texttt{code/edge\_gateway.py}).},label={lst:edge}]
+STRUCT_FMT = "<IfffffB"  # 25B payload, 51B as an MQTT packet
 DEADBAND_TEMP, DEADBAND_SFP, MAD_Z_TRIGGER = 0.45, 0.03, 2.20
 BASE_MED = {"dT": 8.80, "SFP": 0.273}
 BASE_MAD = {"dT": 0.32, "SFP": 0.012}
@@ -163,9 +170,9 @@ if should_send:
 
 \section{Module III: AI Diagnostics, Anti-Poisoning Defense, XAI, and Conformalized Quantile RUL}
 \subsection{7-Model Diagnostic Benchmark and Model Poisoning Proof}
-Module~III evaluates seven models on balanced stratified 70/30 splits (6,000 balanced instances across $\mathcal{C}_0\dots\mathcal{C}_5$, Table~\ref{tab:ai7}). Four unsupervised/binary detectors (Edge MAD, Isolation Forest, Poisoned Autoencoder, Maintenance-Verified FedVAE) are compared against three 6-class supervised ensembles (Random Forest, Extra Trees, HistGBDT).
+Module~III evaluates seven models with 5-fold cross-validation on 6,000 balanced instances across $\mathcal{C}_0\dots\mathcal{C}_5$ (Table~\ref{tab:ai7}). Folds are split by equipment unit: every fault scenario is predicted only by models that never saw that scenario, because neighbouring rows of one unit are nearly identical and a random row split would leak them into the test set. $\mathcal{C}_0$ has a single healthy unit and is split into contiguous time blocks, so its scores cover unseen periods rather than unseen healthy units. Four unsupervised/binary detectors (Edge MAD, Isolation Forest, Poisoned Autoencoder, Maintenance-Verified FedVAE) are compared against three 6-class supervised ensembles (Random Forest, Extra Trees, HistGBDT).
 
-To quantify model poisoning~\cite{fed2026}, we trained an \texttt{MLPRegressor} bottleneck autoencoder (architecture \texttt{14-8-3-8-14}, \texttt{tanh} activations) while sweeping unverified faulty fleet contamination from 0\% to 35\%. As shown in Fig.~\ref{fig:impl1}b, contaminating 20\% of training nodes shifts the reconstruction error threshold into the faulty manifold, collapsing Autoencoder recall to 20.53\% and F1 from \textbf{96.14\%} down to \textbf{34.07\%} (and 20.04\% at 35\% contamination). Filtering training logs against maintenance work orders keeps FedVAE stable at \textbf{96.14\%} across all contamination rates. For 6-class fault isolation, \texttt{HistGradientBoostingClassifier} (\texttt{max\_iter=160}, \texttt{max\_depth=8}, \texttt{lr=0.07}) reaches \textbf{99.89\% Macro-F1} and \textbf{100.00\% ROC-AUC} at 0.03~ms/sample.
+To quantify model poisoning~\cite{fed2026}, we trained an \texttt{MLPRegressor} bottleneck autoencoder (architecture \texttt{14-8-3-8-14}, \texttt{tanh} activations) while sweeping unverified faulty fleet contamination from 0\% to 35\%. As shown in Fig.~\ref{fig:impl1}b, contaminating 20\% of training nodes shifts the reconstruction error threshold into the faulty manifold, collapsing Autoencoder recall to 22.94\% and F1 from \textbf{95.74\%} down to \textbf{37.32\%} (and 29.90\% at 35\% contamination). Filtering training logs against maintenance work orders keeps FedVAE at \textbf{95.74\%} for every contamination rate, by construction, because faulty units never enter its training set. For 6-class fault isolation, \texttt{HistGradientBoostingClassifier} (\texttt{max\_iter=160}, \texttt{max\_depth=8}, \texttt{lr=0.07}) reaches \textbf{99.13\% Macro-F1} (standard deviation 0.84 points across folds) and \textbf{99.99\% ROC-AUC} at 0.01~ms/sample. Extra Trees scores slightly higher (99.58\%), a gap within the fold-to-fold variation.
 
 \begin{table}[htbp]
 \centering
@@ -175,46 +182,47 @@ To quantify model poisoning~\cite{fed2026}, we trained an \texttt{MLPRegressor} 
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 \textbf{Model Architecture} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{AUC} & \textbf{Inf. (ms)} \\ \midrule
-1. Edge MAD Z-Score & 99.46\% & 98.60\% & 99.03\% & 99.77\% & 0.03 \\
-2. Isolation Forest & 99.86\% & 95.33\% & 97.54\% & 99.85\% & 0.01 \\
-\textit{3. Poisoned AE (20\%)} & \textit{100.00\%} & \textit{20.53\%} & \textit{34.07\%} & \textit{97.54\%} & 0.01 \\
-4. Maint.-Verified FedVAE & 99.64\% & 92.87\% & 96.14\% & 99.55\% & 0.01 \\
-5. Random Forest (6-Cls) & 99.72\% & 99.72\% & 99.72\% & 100.00\% & 0.02 \\
-6. Extra Trees (6-Cls) & 99.89\% & 99.89\% & 99.89\% & 100.00\% & 0.02 \\
-\textbf{7. HistGBDT (Proposed)} & \textbf{99.89\%} & \textbf{99.89\%} & \textbf{99.89\%} & \textbf{100.00\%} & 0.03 \\
+1. Edge MAD Z-Score & 99.46\% & 98.68\% & 99.07\% & 99.70\% & 0.01 \\
+2. Isolation Forest & 99.85\% & 93.40\% & 96.52\% & 99.75\% & 0.01 \\
+\textit{3. Poisoned AE (20\%)} & \textit{100.00\%} & \textit{22.94\%} & \textit{37.32\%} & \textit{96.87\%} & 0.01 \\
+4. Maint.-Verified FedVAE & 99.57\% & 92.20\% & 95.74\% & 99.41\% & 0.01 \\
+5. Random Forest (6-Cls) & 99.13\% & 99.12\% & 99.12\% & 100.00\% & 0.03 \\
+6. Extra Trees (6-Cls) & 99.59\% & 99.58\% & 99.58\% & 100.00\% & 0.02 \\
+\textbf{7. HistGBDT (Proposed)} & \textbf{99.15\%} & \textbf{99.13\%} & \textbf{99.13\%} & \textbf{99.99\%} & 0.01 \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
 \subsection{XAI Validation and Conformalized Quantile RUL Implementation}
-Running \texttt{sklearn.inspection.permutation\_importance} (10 repeats) on the held-out test set proves that our physics-engineered features drive diagnostic decisions: \texttt{ctrl\_hunt} (\textbf{51.1\%}) and \texttt{SFP} (\textbf{37.4\%}) account for \textbf{88.5\%} of total predictive importance, followed by \texttt{u\_vlv} (4.2\%), \texttt{T\_chw\_out} (2.8\%), and \texttt{R\_hyd} (1.6\%).
+Running \texttt{sklearn.\allowbreak inspection.\allowbreak permutation\_\allowbreak importance} (10 repeats per fold) on the unseen units shows that our physics-engineered features drive diagnostic decisions: \texttt{ctrl\_hunt} (\textbf{48.5\%}) and \texttt{SFP} (\textbf{29.8\%}) account for \textbf{78.3\%} of total predictive importance, followed by \texttt{R\_hyd} (10.0\%), \texttt{u\_vlv} (3.5\%), and \texttt{Q\_air} (3.2\%).
 
-For Remaining Useful Life (RUL) prognostics, raw quantile trees frequently under-cover uncertainty bounds on unseen equipment. We therefore implemented \textbf{Split-Conformalized Quantile Regression (CQR)} over 50-step aggregated windows (980 instances across 49 FCUs, Listing~\ref{lst:cqr}). Three \texttt{HistGradientBoostingRegressor} models fit the P10, P50, and P90 quantiles on the training fold, after which an 18\% calibration fold computes the finite-sample conformal offset $q_{\text{conf}}$. On the held-out test set, CQR achieves \textbf{MAE = 18.27~h}, \textbf{$R^2 = 0.9432$}, and \textbf{76.9\%} empirical 80\%-PI coverage, dispatching urgent SLA maintenance tickets whenever $\text{RUL}_{\text{P50}} < 120$~h.
+For Remaining Useful Life (RUL) prognostics, raw quantile trees frequently under-cover uncertainty bounds on unseen equipment. We therefore implemented \textbf{Split-Conformalized Quantile Regression (CQR)} over 50-step aggregated windows (980 instances across 49 FCUs, Listing~\ref{lst:cqr}). Folds are again split by equipment unit. In each fold, \texttt{HistGradientBoostingRegressor} models fit the P10 and P90 quantiles on three folds, a separate fold of unseen units gives the conformal offset $q_{\text{conf}}$, and the P50 point estimate uses all four non-test folds. Over all out-of-fold predictions, CQR achieves \textbf{MAE = 33.97~h}, \textbf{$R^2 = 0.8667$}, and \textbf{78.1\%} empirical 80\%-PI coverage. An urgent SLA maintenance ticket is raised whenever $\text{RUL}_{\text{P50}} < 120$~h.
+
+\textbf{Limitation.} The model is least reliable where it matters most. Of the 139 windows whose true RUL is below 120~h, only \textbf{55.4\%} trigger a ticket, because P50 overestimates their remaining life by 44.1~h on average. More run-to-failure data, or a loss that penalizes overestimation, is needed before tickets can rely on P50 alone.
 
 \begin{lstlisting}[language=Python,caption={Split-Conformalized Quantile GBDT RUL Estimator (\texttt{code/run\_full\_endterm\_pipeline.py}).},label={lst:cqr}]
-q_models, q_cal, q_te = {}, {}, {}
-for name, alpha in [("p10", 0.10), ("p50", 0.50), ("p90", 0.90)]:
-    qm = HistGradientBoostingRegressor(
-        loss="quantile", quantile=alpha,
-        max_iter=220, max_depth=6, learning_rate=0.06,
-        min_samples_leaf=4, random_state=42
-    ).fit(Xr_tr, yr_tr)
-    q_models[name] = qm
-    q_cal[name] = qm.predict(Xr_cal)
-    q_te[name]  = qm.predict(Xr_te)
+for k in range(5):  # folds never split a fault unit
+    te  = folds == k
+    cal = folds == (k + 1) % 5  # calibration units
+    fit = ~te & ~cal
+    p50 = fit_quantile(0.50, ~te).predict(X[te])
+    m10, m90 = fit_quantile(0.10, fit), fit_quantile(0.90, fit)
 
-# Split-Conformalized Quantile Regression (CQR) calibration
-cal_scores = np.maximum(q_cal["p10"] - yr_cal, yr_cal - q_cal["p90"])
-q_conf = float(np.quantile(cal_scores, 0.80))
-p10_te = np.clip(np.minimum(q_te["p10"] - q_conf, q_te["p50"]), 0, None)
-p90_te = np.maximum(q_te["p90"] + q_conf, q_te["p50"])
+    # Split-Conformalized Quantile Regression (CQR)
+    scores = np.maximum(m10.predict(X[cal]) - y[cal],
+                        y[cal] - m90.predict(X[cal]))
+    q_conf = float(np.quantile(scores, 0.80))
+    p10_te[te] = np.clip(np.minimum(
+        m10.predict(X[te]) - q_conf, p50), 0, None)
+    p90_te[te] = np.maximum(m90.predict(X[te]) + q_conf, p50)
+    p50_te[te] = p50
 \end{lstlisting}
 
 \begin{figure*}[htbp]
   \centering
   \includegraphics[width=0.92\textwidth]{Fig_Impl_1_Edge_AI.png}
-  \caption{Core Edge \& AI Verification: (a) Cumulative wire bandwidth reduction (-99.81\%) via RbyE deadband + 29-byte binary MQTT struct while capturing 3/3 critical anomaly spikes; (b) Anti-poisoning F1 robustness across 0--35\% unverified fleet contamination.}
+  \caption{Core Edge \& AI Verification: (a) Cumulative wire bandwidth reduction (-99.66\%) via RbyE deadband + 51-byte binary MQTT packets while capturing 3/3 critical anomaly spikes; (b) Anti-poisoning F1 robustness across 0--35\% unverified fleet contamination.}
   \label{fig:impl1}
 \end{figure*}
 
@@ -267,27 +275,29 @@ S3: Far Cloud WAN & 309.15 / 1334.43 & 2.64 & 8.38 & +6.64 & 103.5 \\
 \end{table}
 
 \section{Modules V \& VI: Fault-Tolerant Ingestion, Bellman DP SOA Routing, and Docker Stack}
-\subsection{Async Micro-Batch Consumer and Zero-Loss Disk Spillover}
-In \texttt{code/cloud\_consumer.py} (Listing~\ref{lst:cloud}), binary MQTT frames are unpacked via \texttt{struct.unpack("<IfffffB", msg.payload)} and decoupled from InfluxDB using a bounded in-memory \texttt{deque} (\texttt{MAX\_RAM\_QUEUE = 120}). During normal operation, records are flushed in micro-batches of 25 (-95\% DB write IOPS). If InfluxDB goes offline, once RAM hits 120 items, excess telemetry appends atomically to persistent disk spillover (\texttt{hvac\_spillover.jsonl}). In our 30-second InfluxDB chaos outage test (Fig.~\ref{fig:impl2}b), disk spillover absorbs a peak backlog of 420 messages and drains cleanly upon DB restoration with \textbf{0.0\% data loss}.
+\subsection{Async Micro-Batch Consumer and Replayable Disk Spillover}
+In \texttt{code/cloud\_consumer.py} (Listing~\ref{lst:cloud}), binary MQTT frames are unpacked via \texttt{struct.unpack("<IfffffB", msg.payload)} and decoupled from InfluxDB using a bounded in-memory \texttt{deque} (\texttt{MAX\_RAM\_QUEUE = 120}). The MQTT callback only queues records; a separate writer thread sends them to InfluxDB in micro-batches of up to 25, or every 2~s when fewer have arrived. A record leaves the buffer only after InfluxDB accepts it. If InfluxDB goes offline, once RAM hits 120 items, excess telemetry is appended to a disk spillover file (\texttt{hvac\_spillover.jsonl}) and replayed after recovery. Each record keeps a unique timestamp, so resending it cannot create duplicates. In our simulated 30-second InfluxDB outage (Fig.~\ref{fig:impl2}b), disk spillover absorbs a peak backlog of 420 messages and drains cleanly upon DB restoration with \textbf{0.0\% data loss}. This guarantee starts at the consumer: QoS~0 messages lost before they arrive, and records still in RAM during a hard kill, are not covered.
 
-\begin{lstlisting}[language=Python,caption={Async Binary Unpacking, Bounded RAM Queue & Disk Spillover (\texttt{code/cloud\_consumer.py}).},label={lst:cloud}]
-MAX_RAM_QUEUE, BATCH_SIZE = 120, 25
-ram_queue = deque()
+\begin{lstlisting}[language=Python,caption={Bounded RAM Queue, Disk Spillover, and Confirmed Writes, Condensed (\texttt{code/cloud\_consumer.py}).},label={lst:cloud}]
+class TelemetryBuffer:
+    def add(self, rec):            # MQTT callback thread
+        with self.lock:
+            if len(self.ram) < self.max_ram:       # 120
+                self.ram.append(rec)
+            else:                  # RAM cap -> disk spillover
+                self._append(self.spill_path, [json.dumps(rec)])
 
-def unpack_record(payload: bytes) -> dict:
-    uid, t_r, t_s, q_a, p_f, u_v, alert = struct.unpack("<IfffffB", payload)
-    return {"unit_id": uid, "T_ret": round(t_r, 3), "T_sup": round(t_s, 3),
-            "SFP": round(p_f / max(q_a, 1.0), 4), "alert_flag": int(alert)}
-
-def on_message(client, userdata, msg):
-    rec = unpack_record(msg.payload)
-    if len(ram_queue) < MAX_RAM_QUEUE:
-        ram_queue.append(rec)
-    else:  # Zero-loss bounded RAM protection -> persistent disk spillover
-        with open(SPILLOVER_FILE, "a") as f:
-            f.write(json.dumps(rec) + "\n")
-    if len(ram_queue) >= BATCH_SIZE:
-        flush_batch_to_tsdb([ram_queue.popleft() for _ in range(BATCH_SIZE)])
+    def flush(self):               # writer thread
+        while True:
+            with self.lock:
+                batch = list(islice(self.ram, self.batch_size))
+            if not batch:
+                return self._replay_disk()  # then the spillover
+            if not self._write(batch):
+                return False       # DB down: keep and retry
+            with self.lock:        # remove only once accepted
+                for _ in batch:
+                    self.ram.popleft()
 \end{lstlisting}
 
 \subsection{Bellman Dynamic Programming SOA Solver and XML Export}
@@ -358,7 +368,7 @@ services:
   cloud_consumer:
     image: python:3.10-slim
     depends_on: [mosquitto, influxdb]
-    command: sh -c "pip install -q paho-mqtt==2.1.0 && python /app/cloud_consumer.py"
+    command: sh -c "pip install -q paho-mqtt==2.1.0 && exec python /app/cloud_consumer.py"
 \end{lstlisting}
 
 Applying the course's 7-component SLA cost model (VM, storage, ingress, egress, DB IOPS, alert processing, SLA penalty) across all 49 FCU profiles cuts monthly cloud expenditure from \$203.64 (Raw DC2) to \textbf{\$13.59} (Smart Edge+DC1, \textbf{-93.33\%}, Table~\ref{tab:econ}). Scaled to a 50-FCU commercial campus (\$6,800 initial CAPEX), combined HVAC energy savings, avoided breakdowns, and cloud SLA savings achieve break-even in \textbf{14.5 weeks}, yielding \textbf{+\$17,562} net 52-week ROI and avoiding \textbf{24.1~tons of $\text{CO}_2$/year}.
@@ -371,13 +381,13 @@ Applying the course's 7-component SLA cost model (VM, storage, ingress, egress, 
 \toprule
 \textbf{Fault Family} & \textbf{Scen.} & \textbf{Mean SFP} & \textbf{Mean} & \textbf{Pred.} & \textbf{Wire BW} & \textbf{Raw DC2} & \textbf{Smart Edge+DC1} & \textbf{Dynamic SLA} \\
  & \textbf{(CSV)} & \textbf{(W/CFM)} & $Z_{\text{MAD}}$ & \textbf{RUL (h)} & \textbf{Saved} & \textbf{Cost (\$)} & \textbf{Cost $C$ (\$)} & $P_{\text{offer}}$ \textbf{(\$)} \\ \midrule
-C0: Normal & 1 & 0.272 & 1.53 & 544.0 & 99.8\% & \$14.59 & \$2.16 & \$2.20 \\
-C1: Valve Stuck & 10 & 0.273 & 7.30 & 239.1 & 92.8\% & \$38.89 & \$2.29 & \$2.47 \\
-C2: Valve Leakage & 6 & 0.273 & 21.82 & 244.0 & 92.2\% & \$28.09 & \$2.23 & \$2.41 \\
-C3: Coil Fouling & 12 & 0.341 & 6.42 & 249.3 & 91.6\% & \$44.29 & \$2.32 & \$2.67 \\
-C4: Filter Blockage & 5 & 0.507 & 21.73 & 247.5 & 91.0\% & \$25.39 & \$2.22 & \$2.40 \\
-C5: Sensor Bias/Ctrl & 15 & 0.273 & 22.79 & 282.2 & 90.4\% & \$52.39 & \$2.37 & \$2.72 \\ \midrule
-\textbf{Total / Summary} & \textbf{49} & -- & -- & -- & \textbf{99.81\%} & \textbf{\$203.64} & \textbf{\$13.59} & \textbf{-93.33\%} \\
+C0: Normal & 1 & 0.272 & 1.53 & 496.7 & 99.7\% & \$14.59 & \$2.16 & \$2.20 \\
+C1: Valve Stuck & 10 & 0.273 & 7.30 & 245.0 & 92.8\% & \$38.89 & \$2.29 & \$2.47 \\
+C2: Valve Leakage & 6 & 0.273 & 21.82 & 233.1 & 92.2\% & \$28.09 & \$2.23 & \$2.41 \\
+C3: Coil Fouling & 12 & 0.341 & 6.42 & 244.8 & 91.6\% & \$44.29 & \$2.32 & \$2.67 \\
+C4: Filter Blockage & 5 & 0.507 & 21.73 & 286.1 & 91.0\% & \$25.39 & \$2.22 & \$2.40 \\
+C5: Sensor Bias/Ctrl & 15 & 0.273 & 22.79 & 279.0 & 90.4\% & \$52.39 & \$2.37 & \$2.72 \\ \midrule
+\textbf{Total / Summary} & \textbf{49} & -- & -- & -- & \textbf{99.66\%} & \textbf{\$203.64} & \textbf{\$13.59} & \textbf{-93.33\%} \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -385,12 +395,12 @@ C5: Sensor Bias/Ctrl & 15 & 0.273 & 22.79 & 282.2 & 90.4\% & \$52.39 & \$2.37 & 
 \begin{figure*}[htbp]
   \centering
   \includegraphics[width=0.92\textwidth]{Fig_Impl_2_Control_SOA.png}
-  \caption{Real-Time Control \& Cloud Resilience Verification: (a) 80-person crowd surge comparing reactive PID (S1--S3) vs. S4 Edge AI + ML Pre-Cooling (+1.36$^\circ$C spike, 59.8~s discomfort); (b) 30-second InfluxDB chaos outage with bounded RAM queue (120) and disk spillover (420 peak msgs, 0\% data loss).}
+  \caption{Real-Time Control \& Cloud Resilience Verification: (a) 80-person crowd surge comparing reactive PID (S1--S3) vs. S4 Edge AI + ML Pre-Cooling (+1.36$^\circ$C spike, 59.8~s discomfort); (b) 30-second InfluxDB chaos outage with bounded RAM queue (120) and disk spillover (420 peak msgs, 0\% data loss, simulated).}
   \label{fig:impl2}
 \end{figure*}
 
 \section{Verification, Reproducibility, and Conclusion}
-Every metric, XML tag, and figure in this report is reproduced deterministically from pinned dependencies (\texttt{requirements.txt}) via \texttt{python code/run\_full\_endterm\_pipeline.py}, while both production microservices support offline verification (\texttt{--dry-run}) and one-command Docker deployment (\texttt{docker compose up --build}). By replacing conceptual diagrams with executable binary MQTT framing, conformalized quantile RUL code, predictive edge control, Bellman DP optimization, and zero-loss disk spillover, this project delivers a complete, defense-ready Industry~4.0 HVAC platform.
+Every metric, XML tag, and figure in this report is reproduced deterministically from pinned dependencies (\texttt{requirements.txt}) via \texttt{python code/run\_full\_endterm\_pipeline.py}, while both production microservices support offline verification (\texttt{--dry-run}) and one-command Docker deployment (\texttt{docker compose up --build}). By replacing conceptual diagrams with executable binary MQTT framing, conformalized quantile RUL code, predictive edge control, Bellman DP optimization, and replayable disk spillover, this project delivers a complete, defense-ready Industry~4.0 HVAC platform.
 
 \begin{thebibliography}{9}
 \bibitem{course} \emph{IoT and Big Data Lecture Notes: Chapters 1--4 (SOA Meta-Model, SLA Pricing, Queue Eq.~1.3 \& Bellman Control)}, KBTU, 2026.

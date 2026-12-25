@@ -69,11 +69,11 @@ Course: Internet of Things and Big Data (2026--2027)}
       \begin{tabular}{@{}llll@{}}
         \toprule
         \textbf{Module} & \textbf{Source File} & \textbf{Core Implementation} & \textbf{Verified Output} \\ \midrule
-        I. Data \& Storage & \texttt{run\_full\_endterm\_pipeline.py} & 49k LBNL rows, 6 physics features, Parquet & 1.36~MB Parquet (-89.1\%) \\
-        II. Edge Gateway & \texttt{edge\_gateway.py} & MAD screening, deadband filter, binary MQTT & 29~B/pkt; -99.81\% traffic \\
-        III. AI \& RUL & \texttt{run\_full\_endterm\_pipeline.py} & 7 ML models, anti-poisoning, XAI, quantile RUL & 99.89\% F1; 18.27~h MAE \\
+        I. Data \& Storage & \texttt{run\_full\_endterm\_pipeline.py} & 49k LBNL rows, 6 physics features, Parquet & 1.33~MB Parquet (-89.3\%) \\
+        II. Edge Gateway & \texttt{edge\_gateway.py} & MAD screening, deadband filter, binary MQTT & 51~B/pkt; -99.66\% traffic \\
+        III. AI \& RUL & \texttt{run\_full\_endterm\_pipeline.py} & 7 ML models, anti-poisoning, XAI, quantile RUL & 99.13\% F1; 33.97~h MAE \\
         IV. Edge Control & \texttt{run\_full\_endterm\_pipeline.py} & Thermal model, predictive Edge PID, ML pre-cool & 0.35$^\circ$C ov.; +1.36$^\circ$C surge \\
-        V. Cloud \& SOA & \texttt{cloud\_consumer.py} & Bounded RAM + disk spillover, Bellman DP & XML policy; 0\% data loss \\
+        V. Cloud \& SOA & \texttt{cloud\_consumer.py} & Bounded RAM + disk spillover, Bellman DP & XML policy; 0\% loss (simulated) \\
         VI. Deployment & \texttt{docker-compose.yml} & Mosquitto + InfluxDB + Python containers & -93.33\% cost; 14.5-wk ROI \\ \bottomrule
       \end{tabular}%
     }
@@ -110,25 +110,25 @@ Course: Internet of Things and Big Data (2026--2027)}
       \begin{tabular}{@{}lccc@{}}
         \toprule
         \textbf{Format} & \textbf{Size (MB)} & \textbf{Read (s)} & \textbf{vs. JSON} \\ \midrule
-        Raw JSON & 12.43 & 0.400 & Baseline \\
-        Raw CSV & 4.77 & 0.079 & -61.6\% \\
-        GZIP CSV & 1.73 & 0.103 & -86.1\% \\
-        \textbf{Parquet (Zlib)} & \textbf{1.36} & \textbf{0.013} & \textbf{-89.1\%} \\ \bottomrule
+        Raw JSON & 12.43 & 0.240 & Baseline \\
+        Raw CSV & 4.77 & 0.058 & -61.6\% \\
+        GZIP CSV & 1.73 & 0.077 & -86.1\% \\
+        \textbf{Parquet (Zlib)} & \textbf{1.33} & \textbf{0.015} & \textbf{-89.3\%} \\ \bottomrule
       \end{tabular}
     \end{table}
     \vspace{0.15cm}
     \begin{alertblock}{Storage Speedup}
-      Columnar Apache Parquet (Zlib) cuts disk footprint by \textbf{89.1\%} and scans 49k rows in \textbf{13~ms} (31$\times$ faster than JSON).
+      Columnar Apache Parquet (Zlib) cuts disk footprint by \textbf{89.3\%} and scans 49k rows in \textbf{15~ms} (about 16$\times$ faster than JSON).
     \end{alertblock}
   \end{columns}
 \end{frame}
 
-\begin{frame}[fragile]{Module II: Edge Gateway Code \& 29-Byte Binary Protocol}
+\begin{frame}[fragile]{Module II: Edge Gateway Code \& Binary MQTT Protocol}
   \begin{columns}[T]
     \column{0.55\textwidth}
     \textbf{\texttt{code/edge\_gateway.py} (MAD + RbyE + Binary Struct):}
     \begin{lstlisting}[language=Python]
-STRUCT_FMT = "<IfffffB"  # 25B payload + 4B MQTT hdr = 29B
+STRUCT_FMT = "<IfffffB"  # 25B payload, 51B as MQTT packet
 DEADBAND_TEMP, DEADBAND_SFP, MAD_Z_TRIGGER = 0.45, 0.03, 2.20
 
 def compute_mad_z(t_ret, t_sup, q_air, p_fan):
@@ -149,7 +149,7 @@ if (last_t is None or alert == 1
     client.publish("hvac/fcu/telemetry/bin", pkt, qos=0)
     \end{lstlisting}
     \column{0.43\textwidth}
-    \textbf{Wire Frame (\texttt{29~B} vs. \texttt{442~B} JSON):}
+    \textbf{MQTT Packet (\texttt{51~B} vs. \texttt{442~B} JSON):}
     \begin{table}
       \centering
       \tiny
@@ -161,13 +161,14 @@ if (last_t is None or alert == 1
         \texttt{Q\_air, P\_fan} & \texttt{2x float32} & 8~B \\
         \texttt{u\_vlv} & \texttt{float32} & 4~B \\
         \texttt{alert\_flag} & \texttt{uint8} & 1~B \\
-        MQTT Fixed Header & Wire & 4~B \\ \midrule
-        \textbf{Total on Wire} & \texttt{<IfffffB} & \textbf{29~B} \\ \bottomrule
+        MQTT Fixed Header & header & 2~B \\
+        Topic Length + Name & header & 24~B \\ \midrule
+        \textbf{Total MQTT Packet} & & \textbf{51~B} \\ \bottomrule
       \end{tabular}
     \end{table}
     \begin{itemize}
       \item \textbf{-97.08\%} steady-state packets dropped.
-      \item \textbf{-99.81\%} total wire traffic (103.59~KB $\to$ 0.20~KB).
+      \item \textbf{-99.66\%} total wire traffic (103.59~KB $\to$ 0.35~KB).
       \item \textbf{3/3 (100\%)} critical spikes captured.
     \end{itemize}
   \end{columns}
@@ -178,44 +179,44 @@ if (last_t is None or alert == 1
 \begin{frame}[fragile]{Module III: 7-Model Benchmark \& Conformalized Quantile RUL Code}
   \begin{columns}[T]
     \column{0.52\textwidth}
-    \textbf{7-Model AI Benchmark (Balanced Stratified Split):}
+    \textbf{7-Model AI Benchmark (5-Fold, Unseen Fault Units):}
     \begin{table}
       \centering
       \tiny
       \begin{tabular}{@{}lcccc@{}}
         \toprule
         \textbf{Model Architecture} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{AUC} \\ \midrule
-        1. Edge MAD Z-Score & 99.46\% & 98.60\% & 99.03\% & 99.77\% \\
-        2. Isolation Forest & 99.86\% & 95.33\% & 97.54\% & 99.85\% \\
-        \textit{3. Poisoned AE (20\%)} & \textit{100.00\%} & \textit{20.53\%} & \textit{34.07\%} & \textit{97.54\%} \\
-        4. Maint.-Verified FedVAE & 99.64\% & 92.87\% & 96.14\% & 99.55\% \\
-        5. Random Forest (6-Cls) & 99.72\% & 99.72\% & 99.72\% & 100.00\% \\
-        6. Extra Trees (6-Cls) & 99.89\% & 99.89\% & 99.89\% & 100.00\% \\
-        \textbf{7. HistGBDT (Proposed)} & \textbf{99.89\%} & \textbf{99.89\%} & \textbf{99.89\%} & \textbf{100.00\%} \\ \bottomrule
+        1. Edge MAD Z-Score & 99.46\% & 98.68\% & 99.07\% & 99.70\% \\
+        2. Isolation Forest & 99.85\% & 93.40\% & 96.52\% & 99.75\% \\
+        \textit{3. Poisoned AE (20\%)} & \textit{100.00\%} & \textit{22.94\%} & \textit{37.32\%} & \textit{96.87\%} \\
+        4. Maint.-Verified FedVAE & 99.57\% & 92.20\% & 95.74\% & 99.41\% \\
+        5. Random Forest (6-Cls) & 99.13\% & 99.12\% & 99.12\% & 100.00\% \\
+        6. Extra Trees (6-Cls) & 99.59\% & 99.58\% & 99.58\% & 100.00\% \\
+        \textbf{7. HistGBDT (Proposed)} & \textbf{99.15\%} & \textbf{99.13\%} & \textbf{99.13\%} & \textbf{99.99\%} \\ \bottomrule
       \end{tabular}
     \end{table}
     \begin{itemize}
-      \item \textbf{XAI Importance:} \texttt{ctrl\_hunt} (51.1\%) + \texttt{SFP} (37.4\%) = \textbf{88.5\%} of accuracy.
-      \item \textbf{CQR RUL:} \textbf{MAE = 18.27~h}, $R^2 = 0.9432$, \textbf{76.9\%} empirical 80\%-PI coverage.
+      \item \textbf{XAI Importance:} \texttt{ctrl\_hunt} (48.5\%) + \texttt{SFP} (29.8\%) = \textbf{78.3\%} of importance.
+      \item \textbf{CQR RUL:} \textbf{MAE = 33.97~h}, $R^2 = 0.8667$, \textbf{78.1\%} empirical 80\%-PI coverage.
+      \item \textbf{Limitation:} only \textbf{55.4\%} of urgent windows (RUL $<$ 120~h) trigger a ticket.
     \end{itemize}
     \column{0.46\textwidth}
     \textbf{Split-Conformalized Quantile RUL (\texttt{P10/P50/P90}):}
     \begin{lstlisting}[language=Python]
-for name, q in [("p10",0.1),("p50",0.5),("p90",0.9)]:
-    qm = HistGradientBoostingRegressor(
-        loss="quantile", quantile=q,
-        max_iter=220, max_depth=6,
-        learning_rate=0.06, min_samples_leaf=4
-    ).fit(Xr_tr, yr_tr)
-    q_cal[name] = qm.predict(Xr_cal)
-    q_te[name]  = qm.predict(Xr_te)
+for k in range(5):  # folds never split a fault unit
+    te  = folds == k
+    cal = folds == (k + 1) % 5  # calibration units
+    fit = ~te & ~cal
+    p50 = fit_quantile(0.50, ~te).predict(X[te])
+    m10 = fit_quantile(0.10, fit)
+    m90 = fit_quantile(0.90, fit)
 
-# Finite-sample CQR calibration offset:
-scores = np.maximum(q_cal["p10"] - yr_cal,
-                    yr_cal - q_cal["p90"])
-q_conf = float(np.quantile(scores, 0.80))
-p10 = np.clip(q_te["p10"] - q_conf, 0, None)
-p90 = q_te["p90"] + q_conf
+    # CQR calibration offset:
+    scores = np.maximum(m10.predict(X[cal]) - y[cal],
+                        y[cal] - m90.predict(X[cal]))
+    q_conf = float(np.quantile(scores, 0.80))
+    p10 = np.minimum(m10.predict(X[te]) - q_conf, p50)
+    p90 = np.maximum(m90.predict(X[te]) + q_conf, p50)
     \end{lstlisting}
   \end{columns}
 \end{frame}
@@ -275,24 +276,27 @@ if 50.0 <= t + 5.5 <= 100.0:  # 5.5s lead = tau_compressor
 \begin{frame}[fragile]{Module V: Async Cloud Consumer \& Docker Compose Stack}
   \begin{columns}[T]
     \column{0.50\textwidth}
-    \textbf{\texttt{code/cloud\_consumer.py} (Zero-Loss Spillover):}
+    \textbf{\texttt{code/cloud\_consumer.py} (Replayable Spillover, Condensed):}
     \begin{lstlisting}[language=Python]
-MAX_RAM_QUEUE, BATCH_SIZE = 120, 25
-ram_queue = deque()
+class TelemetryBuffer:
+    def add(self, rec):            # MQTT callback thread
+        with self.lock:
+            if len(self.ram) < self.max_ram:       # 120
+                self.ram.append(rec)
+            else:                  # RAM cap -> disk spillover
+                self._append(self.spill_path, [json.dumps(rec)])
 
-def on_message(client, userdata, msg):
-    uid, tr, ts, qa, pf, uv, al = struct.unpack(
-        "<IfffffB", msg.payload)
-    rec = {"unit_id": uid, "T_ret": round(tr, 3),
-           "SFP": round(pf/max(qa,1), 4), "alert": al}
-    if len(ram_queue) < MAX_RAM_QUEUE:
-        ram_queue.append(rec)
-    else:  # RAM cap -> persistent disk spillover
-        with open(SPILLOVER_FILE, "a") as f:
-            f.write(json.dumps(rec) + "\n")
-    if len(ram_queue) >= BATCH_SIZE:
-        flush_batch_to_tsdb(
-            [ram_queue.popleft() for _ in range(25)])
+    def flush(self):               # writer thread
+        while True:
+            with self.lock:
+                batch = list(islice(self.ram, self.batch_size))
+            if not batch:
+                return self._replay_disk()  # then the spillover
+            if not self._write(batch):
+                return False       # DB down: keep and retry
+            with self.lock:        # remove only once accepted
+                for _ in batch:
+                    self.ram.popleft()
     \end{lstlisting}
     \column{0.48\textwidth}
     \textbf{\texttt{docker/docker-compose.yml} (4 Services):}
@@ -313,7 +317,7 @@ services:
   cloud_consumer:
     image: python:3.10-slim
     depends_on: [mosquitto, influxdb]
-    command: sh -c "pip install -q paho-mqtt==2.1.0 && python /app/cloud_consumer.py"
+    command: sh -c "pip install -q paho-mqtt==2.1.0 && exec python /app/cloud_consumer.py"
     \end{lstlisting}
   \end{columns}
 \end{frame}
@@ -385,7 +389,7 @@ for i in range(8):
       \item Break-even payback: \textbf{14.5 weeks}.
       \item 52-week Net ROI: \textbf{+\$17,562 USD}.
       \item Carbon impact: \textbf{-24.1 tons $\text{CO}_2$/year}.
-      \item 30-second DB outage: \textbf{0.0\% data loss} (420 peak disk-spilled msgs).
+      \item Simulated 30-second DB outage: \textbf{0.0\% data loss} (420 peak disk-spilled msgs).
     \end{itemize}
     \column{0.50\textwidth}
     \textbf{Live Defense Execution Commands:}

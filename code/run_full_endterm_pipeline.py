@@ -729,6 +729,10 @@ def run_module_iii_ai_xai_rul(df: pd.DataFrame, seed: int = 42) -> Dict[str, Any
     rul_mae = round(float(mean_absolute_error(y_rul, p50_te)), 2)
     rul_mae_faulty = round(float(mean_absolute_error(y_rul[faulty], p50_te[faulty])), 2)
     rul_r2 = round(float(r2_score(y_rul, p50_te)), 4)
+    # How often a unit that needs an urgent ticket (true RUL < 120 h) actually gets one from P50
+    urgent = y_rul < 120.0
+    rul_urgent_detected = round(float(np.mean(p50_te[urgent] < 120.0)) * 100.0, 1)
+    rul_urgent_bias = round(float(np.mean(p50_te[urgent] - y_rul[urgent])), 1)
     rul_cov = round(float(np.mean((y_rul >= p10_te) & (y_rul <= p90_te)) * 100.0), 1)
 
     # Fleet-wide predicted mean RUL across all 49 scenarios (out-of-fold predictions)
@@ -749,6 +753,9 @@ def run_module_iii_ai_xai_rul(df: pd.DataFrame, seed: int = 42) -> Dict[str, Any
         "rul_mae_h": rul_mae,
         "rul_mae_faulty_units_h": rul_mae_faulty,
         "rul_r2": rul_r2,
+        "rul_urgent_windows": int(urgent.sum()),
+        "rul_urgent_detected_pct": rul_urgent_detected,
+        "rul_urgent_bias_h": rul_urgent_bias,
         "rul_pi80_coverage_pct": rul_cov,
         "rul_test": {"y_true": y_rul, "p10": p10_te, "p50": p50_te, "p90": p90_te},
         "scen_rul_df": scen_rul_df,
@@ -2161,6 +2168,9 @@ def main() -> None:
         "rul_mae_h": mod3["rul_mae_h"],
         "rul_mae_faulty_units_h": mod3["rul_mae_faulty_units_h"],
         "rul_r2": mod3["rul_r2"],
+        "rul_urgent_windows": mod3["rul_urgent_windows"],
+        "rul_urgent_detected_pct": mod3["rul_urgent_detected_pct"],
+        "rul_urgent_bias_h": mod3["rul_urgent_bias_h"],
         "rul_pi80_coverage_pct": mod3["rul_pi80_coverage_pct"],
         "net_bench": mod4["net_bench"],
         "ctrl_exp2": mod4["ctrl_exp2"],
