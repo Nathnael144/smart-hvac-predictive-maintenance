@@ -28,6 +28,13 @@ endterm iot project/
     └── endterm_metrics.json                 # Complete verified quantitative metrics
 ```
 
+## Data
+All data in this project is **simulated**; no field measurements are used.
+- **Fault dataset (49,000 rows):** `generate_lbnl_fcu_dataset()` creates 49 fan coil unit scenarios from physics-based formulas and random noise. The fault types are inspired by the LBNL fan coil unit dataset, but no LBNL measurements are included.
+- **Heat-load data and live gateway readings:** also generated in code.
+
+The results show how the system behaves on simulated data. They do not prove the same performance on real equipment.
+
 ## Quick Start
 
 ### 1. Reproduce Full 6-Module Analytics, Metrics, XML & 300-DPI Dashboards

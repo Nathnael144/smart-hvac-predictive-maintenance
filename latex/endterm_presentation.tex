@@ -69,7 +69,7 @@ Course: Internet of Things and Big Data (2026--2027)}
       \begin{tabular}{@{}llll@{}}
         \toprule
         \textbf{Module} & \textbf{Source File} & \textbf{Core Implementation} & \textbf{Verified Output} \\ \midrule
-        I. Data \& Storage & \texttt{run\_full\_endterm\_pipeline.py} & 49k LBNL rows, 6 physics features, Parquet & 1.33~MB Parquet (-89.3\%) \\
+        I. Data \& Storage & \texttt{run\_full\_endterm\_pipeline.py} & 49k simulated rows, 6 physics features, Parquet & 1.33~MB Parquet (-89.3\%) \\
         II. Edge Gateway & \texttt{edge\_gateway.py} & MAD screening, deadband filter, binary MQTT & 51~B/pkt; -99.66\% traffic \\
         III. AI \& RUL & \texttt{run\_full\_endterm\_pipeline.py} & 7 ML models, anti-poisoning, XAI, quantile RUL & 99.13\% F1; 33.97~h MAE \\
         IV. Edge Control & \texttt{run\_full\_endterm\_pipeline.py} & Thermal model, predictive Edge PID, ML pre-cool & 0.35$^\circ$C ov.; +1.36$^\circ$C surge \\
@@ -91,8 +91,8 @@ Course: Internet of Things and Big Data (2026--2027)}
     \column{0.50\textwidth}
     \textbf{Physics-Informed Schema (49,000 Rows, 14 Features):}
     \begin{itemize}
-      \item 49 LBNL FCU profiles $\times$ 1,000 steps across 6 fault families ($\mathcal{C}_0\dots\mathcal{C}_5$).
-      \item 6 engineered physical indicators from 8 raw PLC registers:
+      \item \textbf{Simulated data} (no field data): 49 FCU profiles $\times$ 1,000 steps, 6 families ($\mathcal{C}_0\dots\mathcal{C}_5$).
+      \item 6 engineered physical indicators from 8 simulated PLC signals:
       \[
         \Delta T_{\text{air}} = |T_{\text{ret}} - T_{\text{sup}}|, \quad \text{SFP} = \frac{P_{\text{fan}}}{Q_{\text{air}}+\epsilon}
       \]
