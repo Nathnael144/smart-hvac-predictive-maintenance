@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Smart HVAC Predictive Maintenance - Internet of Things and Big Data, KBTU
+# Team: Mengist Biresaw Nathnael, Amir Baimagambetov, Artur Knauer, Rakhimzhan Sadykov
 """
 Production Asynchronous Cloud Big Data Consumer (Modules III & V)
 - Subscribes to binary MQTT telemetry from Edge Gateways (25-byte payload)

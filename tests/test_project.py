@@ -1,3 +1,5 @@
+# Smart HVAC Predictive Maintenance - Internet of Things and Big Data, KBTU
+# Team: Mengist Biresaw Nathnael, Amir Baimagambetov, Artur Knauer, Rakhimzhan Sadykov
 """
 Automated tests for the Smart HVAC project.
 Run from the project folder:  python -m unittest discover tests -v

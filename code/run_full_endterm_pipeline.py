@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Smart HVAC Predictive Maintenance - Internet of Things and Big Data, KBTU
+# Team: Mengist Biresaw Nathnael, Amir Baimagambetov, Artur Knauer, Rakhimzhan Sadykov
 """
 Master Reproducible End-to-End Pipeline for the Endterm Project:
 "Predictive Maintenance of HVAC Equipment Using IoT and Big Data Analytics"

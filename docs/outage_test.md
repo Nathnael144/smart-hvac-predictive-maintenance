@@ -37,3 +37,6 @@ Add an InfluxDB data source in Grafana using InfluxQL, URL `http://influxdb:8086
 ![Grafana showing return and supply temperatures and five-second alert intervals for three fan coil units](hvac.png)
 
 Unit 101 reported persistent alerts. The three early temperature spikes came from simulated events at cycles 60, 140 and 220. A blank alert interval means the unit sent no packet during those five seconds.
+
+Smart HVAC Predictive Maintenance - Internet of Things and Big Data, KBTU  
+Team: Mengist Biresaw Nathnael, Amir Baimagambetov, Artur Knauer, Rakhimzhan Sadykov

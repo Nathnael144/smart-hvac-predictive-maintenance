@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Smart HVAC Predictive Maintenance - Internet of Things and Big Data, KBTU
+# Team: Mengist Biresaw Nathnael, Amir Baimagambetov, Artur Knauer, Rakhimzhan Sadykov
 """
 Production IIoT Edge Gateway for Smart HVAC Predictive Maintenance (Module II)
 - Polls FCU / PLC telemetry at 10 Hz (100 ms)

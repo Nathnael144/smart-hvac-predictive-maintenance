@@ -1,3 +1,5 @@
+# Smart HVAC Predictive Maintenance - Internet of Things and Big Data, KBTU
+# Team: Mengist Biresaw Nathnael, Amir Baimagambetov, Artur Knauer, Rakhimzhan Sadykov
 # Pinned production dependencies for Smart HVAC Predictive Maintenance & IIoT Big Data Pipeline
 # Python >= 3.10, <= 3.12 recommended (verified on Python 3.11)
 numpy==2.1.3
