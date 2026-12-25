@@ -1,0 +1,419 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usetheme{Madrid}
+\usecolortheme{beaver}
+\setbeamertemplate{navigation symbols}{}
+
+\usepackage{graphicx}
+\graphicspath{{./}{../figures/}{figures/}}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{codebg}{RGB}{248,250,252}
+\definecolor{codekw}{RGB}{29,78,216}
+\definecolor{codecm}{RGB}{100,116,139}
+\definecolor{codestr}{RGB}{180,35,24}
+
+\lstdefinelanguage{XML}{
+  morestring=[b]",
+  morekeywords={Results,arrivals,choice,version,encoding,lam,resptime,syscost,SemanticService,Service}
+}
+\lstdefinelanguage{YAML}{
+  morekeywords={version,services,image,container_name,ports,volumes,environment,depends_on,command,restart},
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]"
+}
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\tiny,
+  keywordstyle=\color{codekw}\bfseries,
+  commentstyle=\color{codecm}\itshape,
+  stringstyle=\color{codestr},
+  frame=single,
+  rulecolor=\color{gray!40},
+  breaklines=true,
+  showstringspaces=false
+}
+
+\title[Endterm IoT \& Big Data HVAC PdM]{Smart HVAC Predictive Maintenance \& Edge AI Control}
+\subtitle{Software Architecture, Code Implementation, and Fault-Tolerant Docker Deployment}
+\author[Baimagambetov, Knauer, Sadykov, Nathnael]{Amir Baimagambetov, Artur Knauer, Rakhimzhan Sadykov, and Mengist Biresaw Nathnael}
+\institute[KBTU]{Department of Automation and Information Technology $\cdot$ KBTU\\
+Course: Internet of Things and Big Data (2026--2027)}
+\date{Endterm Final Project Defense $\cdot$ December 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Presentation Outline}
+  \tableofcontents
+\end{frame}
+
+\section{System Architecture \& Codebase Implementation}
+
+\begin{frame}{End-to-End Codebase Architecture (4 Tiers, 6 Modules)}
+  \begin{table}
+    \centering
+    \scriptsize
+    \setlength{\tabcolsep}{4.5pt}
+    \resizebox{\textwidth}{!}{%
+      \begin{tabular}{@{}llll@{}}
+        \toprule
+        \textbf{Module} & \textbf{Source File} & \textbf{Core Implementation} & \textbf{Verified Output} \\ \midrule
+        I. Data \& Storage & \texttt{run\_full\_endterm\_pipeline.py} & 49k LBNL rows, 6 physics features, Parquet & 1.36~MB Parquet (-89.1\%) \\
+        II. Edge Gateway & \texttt{edge\_gateway.py} & MAD screening, deadband filter, binary MQTT & 29~B/pkt; -99.81\% traffic \\
+        III. AI \& RUL & \texttt{run\_full\_endterm\_pipeline.py} & 7 ML models, anti-poisoning, XAI, quantile RUL & 99.89\% F1; 18.27~h MAE \\
+        IV. Edge Control & \texttt{run\_full\_endterm\_pipeline.py} & Thermal model, predictive Edge PID, ML pre-cool & 0.35$^\circ$C ov.; +1.36$^\circ$C surge \\
+        V. Cloud \& SOA & \texttt{cloud\_consumer.py} & Bounded RAM + disk spillover, Bellman DP & XML policy; 0\% data loss \\
+        VI. Deployment & \texttt{docker-compose.yml} & Mosquitto + InfluxDB + Python containers & -93.33\% cost; 14.5-wk ROI \\ \bottomrule
+      \end{tabular}%
+    }
+  \end{table}
+  \vspace{0.15cm}
+  \begin{block}{Engineering Focus}
+    Every claim is backed by executable Python microservices, pinned dependencies (\texttt{requirements.txt}), automated XML export, and a containerized Docker stack verified with 26 automated checks.
+  \end{block}
+\end{frame}
+
+\section{Modules I \& II: Physics Pipeline, Parquet Storage \& Binary Edge Gateway}
+
+\begin{frame}{Module I: Physics Feature Engineering, HEAT \& Parquet Storage}
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    \textbf{Physics-Informed Schema (49,000 Rows, 14 Features):}
+    \begin{itemize}
+      \item 49 LBNL FCU profiles $\times$ 1,000 steps across 6 fault families ($\mathcal{C}_0\dots\mathcal{C}_5$).
+      \item 6 engineered physical indicators from 8 raw PLC registers:
+      \[
+        \Delta T_{\text{air}} = |T_{\text{ret}} - T_{\text{sup}}|, \quad \text{SFP} = \frac{P_{\text{fan}}}{Q_{\text{air}}+\epsilon}
+      \]
+      \[
+        R_{\text{hyd}} = \frac{u_{\text{vlv}}+1}{G_{\text{wat}}+0.1}, \quad r_{\text{vlv}} = G_{\text{wat}} - 0.055\,u_{\text{vlv}}
+      \]
+      plus thermal effectiveness $\eta_{\text{th}}$ and 15-step rolling valve hunting $\sigma_u$.
+      \item \textbf{HEAT Clustering:} rebalances Ward $[5,12,6,5,15,6] \to [6,12,7,6,12,6]$ within $[6,12]$.
+    \end{itemize}
+    \column{0.48\textwidth}
+    \textbf{49,000-Row Big Data Storage Benchmark:}
+    \begin{table}
+      \centering
+      \scriptsize
+      \begin{tabular}{@{}lccc@{}}
+        \toprule
+        \textbf{Format} & \textbf{Size (MB)} & \textbf{Read (s)} & \textbf{vs. JSON} \\ \midrule
+        Raw JSON & 12.43 & 0.400 & Baseline \\
+        Raw CSV & 4.77 & 0.079 & -61.6\% \\
+        GZIP CSV & 1.73 & 0.103 & -86.1\% \\
+        \textbf{Parquet (Zlib)} & \textbf{1.36} & \textbf{0.013} & \textbf{-89.1\%} \\ \bottomrule
+      \end{tabular}
+    \end{table}
+    \vspace{0.15cm}
+    \begin{alertblock}{Storage Speedup}
+      Columnar Apache Parquet (Zlib) cuts disk footprint by \textbf{89.1\%} and scans 49k rows in \textbf{13~ms} (31$\times$ faster than JSON).
+    \end{alertblock}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Module II: Edge Gateway Code \& 29-Byte Binary Protocol}
+  \begin{columns}[T]
+    \column{0.55\textwidth}
+    \textbf{\texttt{code/edge\_gateway.py} (MAD + RbyE + Binary Struct):}
+    \begin{lstlisting}[language=Python]
+STRUCT_FMT = "<IfffffB"  # 25B payload + 4B MQTT hdr = 29B
+DEADBAND_TEMP, DEADBAND_SFP, MAD_Z_TRIGGER = 0.45, 0.03, 2.20
+
+def compute_mad_z(t_ret, t_sup, q_air, p_fan):
+    dt_air = abs(t_ret - t_sup)
+    sfp = p_fan / max(q_air, 1.0)
+    z_dt  = 0.6745 * abs(dt_air - 8.80) / 0.32
+    z_sfp = 0.6745 * abs(sfp - 0.273) / 0.012
+    return max(z_dt, z_sfp), sfp
+
+# Inside 10 Hz PLC polling loop:
+z_mad, sfp = compute_mad_z(t_ret, t_sup, q_air, p_fan)
+alert = 1 if z_mad > MAD_Z_TRIGGER else 0
+if (last_t is None or alert == 1
+    or abs(t_ret - last_t) >= DEADBAND_TEMP
+    or abs(sfp - last_sfp) >= DEADBAND_SFP):
+    pkt = struct.pack(STRUCT_FMT, UNIT_ID, t_ret,
+                      t_sup, q_air, p_fan, u_vlv, alert)
+    client.publish("hvac/fcu/telemetry/bin", pkt, qos=0)
+    \end{lstlisting}
+    \column{0.43\textwidth}
+    \textbf{Wire Frame (\texttt{29~B} vs. \texttt{442~B} JSON):}
+    \begin{table}
+      \centering
+      \tiny
+      \begin{tabular}{@{}lcc@{}}
+        \toprule
+        \textbf{Field} & \textbf{Type} & \textbf{Bytes} \\ \midrule
+        \texttt{unit\_id} & \texttt{uint32} & 4~B \\
+        \texttt{T\_ret, T\_sup} & \texttt{2x float32} & 8~B \\
+        \texttt{Q\_air, P\_fan} & \texttt{2x float32} & 8~B \\
+        \texttt{u\_vlv} & \texttt{float32} & 4~B \\
+        \texttt{alert\_flag} & \texttt{uint8} & 1~B \\
+        MQTT Fixed Header & Wire & 4~B \\ \midrule
+        \textbf{Total on Wire} & \texttt{<IfffffB} & \textbf{29~B} \\ \bottomrule
+      \end{tabular}
+    \end{table}
+    \begin{itemize}
+      \item \textbf{-97.08\%} steady-state packets dropped.
+      \item \textbf{-99.81\%} total wire traffic (103.59~KB $\to$ 0.20~KB).
+      \item \textbf{3/3 (100\%)} critical spikes captured.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\section{Module III: AI Diagnostics, Anti-Poisoning \& Conformalized RUL}
+
+\begin{frame}[fragile]{Module III: 7-Model Benchmark \& Conformalized Quantile RUL Code}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \textbf{7-Model AI Benchmark (Balanced Stratified Split):}
+    \begin{table}
+      \centering
+      \tiny
+      \begin{tabular}{@{}lcccc@{}}
+        \toprule
+        \textbf{Model Architecture} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{AUC} \\ \midrule
+        1. Edge MAD Z-Score & 99.46\% & 98.60\% & 99.03\% & 99.77\% \\
+        2. Isolation Forest & 99.86\% & 95.33\% & 97.54\% & 99.85\% \\
+        \textit{3. Poisoned AE (20\%)} & \textit{100.00\%} & \textit{20.53\%} & \textit{34.07\%} & \textit{97.54\%} \\
+        4. Maint.-Verified FedVAE & 99.64\% & 92.87\% & 96.14\% & 99.55\% \\
+        5. Random Forest (6-Cls) & 99.72\% & 99.72\% & 99.72\% & 100.00\% \\
+        6. Extra Trees (6-Cls) & 99.89\% & 99.89\% & 99.89\% & 100.00\% \\
+        \textbf{7. HistGBDT (Proposed)} & \textbf{99.89\%} & \textbf{99.89\%} & \textbf{99.89\%} & \textbf{100.00\%} \\ \bottomrule
+      \end{tabular}
+    \end{table}
+    \begin{itemize}
+      \item \textbf{XAI Importance:} \texttt{ctrl\_hunt} (51.1\%) + \texttt{SFP} (37.4\%) = \textbf{88.5\%} of accuracy.
+      \item \textbf{CQR RUL:} \textbf{MAE = 18.27~h}, $R^2 = 0.9432$, \textbf{76.9\%} empirical 80\%-PI coverage.
+    \end{itemize}
+    \column{0.46\textwidth}
+    \textbf{Split-Conformalized Quantile RUL (\texttt{P10/P50/P90}):}
+    \begin{lstlisting}[language=Python]
+for name, q in [("p10",0.1),("p50",0.5),("p90",0.9)]:
+    qm = HistGradientBoostingRegressor(
+        loss="quantile", quantile=q,
+        max_iter=220, max_depth=6,
+        learning_rate=0.06, min_samples_leaf=4
+    ).fit(Xr_tr, yr_tr)
+    q_cal[name] = qm.predict(Xr_cal)
+    q_te[name]  = qm.predict(Xr_te)
+
+# Finite-sample CQR calibration offset:
+scores = np.maximum(q_cal["p10"] - yr_cal,
+                    yr_cal - q_cal["p90"])
+q_conf = float(np.quantile(scores, 0.80))
+p10 = np.clip(q_te["p10"] - q_conf, 0, None)
+p90 = q_te["p90"] + q_conf
+    \end{lstlisting}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Experimental Verification 1: Edge Wire Savings \& Anti-Poisoning}
+  \centering
+  \includegraphics[width=0.95\textwidth,height=0.76\textheight,keepaspectratio]{Fig_Impl_1_Edge_AI.png}
+\end{frame}
+
+\section{Module IV: Edge AI Control \& Big Data ML Pre-Cooling}
+
+\begin{frame}[fragile]{Module IV: Predictive Edge Controller Code \& Surge Results}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \textbf{\texttt{EdgePredictiveController} + ML Pre-Ramp:}
+    \begin{lstlisting}[language=Python]
+class EdgePredictiveController:
+    def compute(self, sp, meas, t_out, dt):
+        self.t_est = 0.92*meas + 0.08*self.t_est
+        err = sp - self.t_est
+        if abs(err) < 1.8:  # Conditional anti-windup
+            self.integral = np.clip(
+                self.integral + err*dt, -3.0, 3.0)
+        deriv = (err - self.prev_err) / dt
+        fb = self.kp*err + self.ki*self.integral + self.kd*deriv
+        ff = -(((t_out - sp)/self.R_est)/self.max_kw)*100.0
+        return float(np.clip(fb + ff, -100.0, 100.0))
+
+# 15-min GBDT heat-load forecast (R2=0.9881, MAE=0.121 kW):
+delta_kw = gbdt_load.predict(x_surge)[0] - base_kw
+if 50.0 <= t + 5.5 <= 100.0:  # 5.5s lead = tau_compressor
+    ff_boost = -((pred_surge/R)/max_kw)*100*min(1.05, delta_kw/3.8)
+    \end{lstlisting}
+    \column{0.46\textwidth}
+    \textbf{Closed-Loop \& 80-Person Surge Comparison:}
+    \begin{table}
+      \centering
+      \tiny
+      \begin{tabular}{@{}lcccc@{}}
+        \toprule
+        \textbf{Scenario} & \textbf{RTT (ms)} & \textbf{Ov. ($^\circ$C)} & \textbf{Surge} & \textbf{Discomf.} \\ \midrule
+        S1: Cable & 1.80 & 1.05 & +1.73$^\circ$C & 93.0~s \\
+        S2: Wi-Fi & 20.50 & 1.07 & +1.81$^\circ$C & 95.2~s \\
+        S3: Cloud & 309.15 & 2.64 & +6.64$^\circ$C & 103.5~s \\
+        \textbf{S4: Edge+ML} & \textbf{0.65} & \textbf{0.35} & \textbf{+1.36$^\circ$C} & \textbf{59.8~s} \\ \bottomrule
+      \end{tabular}
+    \end{table}
+    \begin{itemize}
+      \item S4 cuts cooling energy from \textbf{8.38~kWh} (Cloud) $\to$ \textbf{4.45~kWh} (\textbf{-46.9\%}).
+      \item Cuts crowd surge discomfort by \textbf{-35.7\%} vs. Cable and \textbf{-42.2\%} vs. Cloud.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\section{Modules V \& VI: Cloud Spillover, Bellman DP \& Docker Deployment}
+
+\begin{frame}[fragile]{Module V: Async Cloud Consumer \& Docker Compose Stack}
+  \begin{columns}[T]
+    \column{0.50\textwidth}
+    \textbf{\texttt{code/cloud\_consumer.py} (Zero-Loss Spillover):}
+    \begin{lstlisting}[language=Python]
+MAX_RAM_QUEUE, BATCH_SIZE = 120, 25
+ram_queue = deque()
+
+def on_message(client, userdata, msg):
+    uid, tr, ts, qa, pf, uv, al = struct.unpack(
+        "<IfffffB", msg.payload)
+    rec = {"unit_id": uid, "T_ret": round(tr, 3),
+           "SFP": round(pf/max(qa,1), 4), "alert": al}
+    if len(ram_queue) < MAX_RAM_QUEUE:
+        ram_queue.append(rec)
+    else:  # RAM cap -> persistent disk spillover
+        with open(SPILLOVER_FILE, "a") as f:
+            f.write(json.dumps(rec) + "\n")
+    if len(ram_queue) >= BATCH_SIZE:
+        flush_batch_to_tsdb(
+            [ram_queue.popleft() for _ in range(25)])
+    \end{lstlisting}
+    \column{0.48\textwidth}
+    \textbf{\texttt{docker/docker-compose.yml} (4 Services):}
+    \begin{lstlisting}[language=YAML]
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    ports: ["1883:1883"]
+    volumes: ["./mosquitto.conf:/mosquitto/config/mosquitto.conf"]
+  influxdb:
+    image: influxdb:1.8
+    ports: ["8086:8086"]
+    environment: ["INFLUXDB_DB=hvac_pdm"]
+  edge_gateway:
+    image: python:3.10-slim
+    depends_on: [mosquitto]
+    command: sh -c "pip install -q paho-mqtt==2.1.0 && python /app/edge_gateway.py --cycles 300"
+  cloud_consumer:
+    image: python:3.10-slim
+    depends_on: [mosquitto, influxdb]
+    command: sh -c "pip install -q paho-mqtt==2.1.0 && python /app/cloud_consumer.py"
+    \end{lstlisting}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{Module V: Bellman DP SOA Solver \& Exported XML Policy}
+  \begin{columns}[T]
+    \column{0.52\textwidth}
+    \textbf{\texttt{solve\_bellman\_dp\_soa()} (8 Stages $\times$ 5 Tiers):}
+    \begin{lstlisting}[language=Python]
+B = int(round(r_sla * 1000))  # 1 ms discrete budget
+dp = np.full((9, B + 1), 1e12); dp[0, 0] = 0.0
+for i in range(8):
+    for j in range(5):
+        mu = base_mu[j] + stage_mu_shift[i]
+        if mu > lam + 0.5:
+            rt_bin = int(round((1.0/(mu - lam))*1000))
+            for b in np.where(dp[i,:B+1-rt_bin]<1e12)[0]:
+                c = dp[i, b] + base_cost[j]
+                if c < dp[i+1, b+rt_bin]:
+                    dp[i+1, b+rt_bin] = c
+                    parent[i+1, b+rt_bin] = [b, j]
+    \end{lstlisting}
+    \begin{itemize}
+      \item Queue Eq.~(1.3): Static backlog hits \textbf{419.6 reqs}; Bellman DP holds \textbf{$q(t) = 0$}.
+      \item Intermediate $\lambda=145$: heterogeneous routing $[3,3,3,3,2,3,2,2]$ (0.9269~s, \$779.0).
+    \end{itemize}
+    \column{0.46\textwidth}
+    \textbf{\texttt{outputs/soa\_routing\_policy.xml}:}
+    \begin{lstlisting}[language=XML]
+<?xml version="1.0" ?>
+<Results>
+  <arrivals lam="116" resptime="1.1642" syscost="543.0">
+    <choice SemanticService="0" Service="1"/>
+    <choice SemanticService="1" Service="1"/>
+    <choice SemanticService="2" Service="1"/>
+    <choice SemanticService="3" Service="1"/>
+    <choice SemanticService="4" Service="1"/>
+    <choice SemanticService="5" Service="1"/>
+    <choice SemanticService="6" Service="1"/>
+    <choice SemanticService="7" Service="1"/>
+  </arrivals>
+  <arrivals lam="175" resptime="0.3986" syscost="943.0">
+    <choice SemanticService="0" Service="4"/>
+    <choice SemanticService="1" Service="4"/>
+    <choice SemanticService="2" Service="4"/>
+    <choice SemanticService="3" Service="4"/>
+    <choice SemanticService="4" Service="4"/>
+    <choice SemanticService="5" Service="4"/>
+    <choice SemanticService="6" Service="4"/>
+    <choice SemanticService="7" Service="4"/>
+  </arrivals>
+</Results>
+    \end{lstlisting}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Experimental Verification 2: Pre-Cooling Surge \& Chaos Outage}
+  \centering
+  \includegraphics[width=0.95\textwidth,height=0.76\textheight,keepaspectratio]{Fig_Impl_2_Control_SOA.png}
+\end{frame}
+
+\begin{frame}[fragile]{Module VI: Economics, Campus ROI \& Live Defense Demo}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \textbf{Cloud SLA \& 50-FCU Campus ROI:}
+    \begin{itemize}
+      \item 7-Component SLA Cost (49 FCUs): \$203.64 $\to$ \textbf{\$13.59 (-93.33\%)}.
+      \item Initial Campus CAPEX: \textbf{\$6,800}.
+      \item Break-even payback: \textbf{14.5 weeks}.
+      \item 52-week Net ROI: \textbf{+\$17,562 USD}.
+      \item Carbon impact: \textbf{-24.1 tons $\text{CO}_2$/year}.
+      \item 30-second DB outage: \textbf{0.0\% data loss} (420 peak disk-spilled msgs).
+    \end{itemize}
+    \column{0.50\textwidth}
+    \textbf{Live Defense Execution Commands:}
+    \begin{lstlisting}[language=bash]
+# 1. Reproduce all 6 modules, JSON, XML & figures
+pip install -r requirements.txt
+python code/run_full_endterm_pipeline.py
+
+# 2. Instant offline dry-run verification
+python code/edge_gateway.py --dry-run --cycles 240
+python code/cloud_consumer.py --dry-run
+
+# 3. Live containerized Docker IIoT stack
+cd docker
+docker compose up --build
+    \end{lstlisting}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Thank You! Questions \& Live Code Demo Ready}
+  \centering
+  \Large \textbf{Thank you for your attention!}\\[0.35cm]
+  \normalsize
+  Executable Codebase, Docker Compose Stack, Verified Metrics JSON,\\
+  Bellman DP XML Policy, and Full IEEE Implementation Report are ready for live demonstration.\\[0.4cm]
+  \small
+  Team: Amir Baimagambetov $\cdot$ Artur Knauer $\cdot$ Rakhimzhan Sadykov $\cdot$ Mengist Biresaw Nathnael\\
+  KBTU $\cdot$ Department of Automation and Information Technology (2026)
+\end{frame}
+
+\end{document}

@@ -1,0 +1,23 @@
+<?xml version="1.0" ?>
+<Results>
+  <arrivals lam="116" resptime="1.1642" syscost="543.0">
+    <choice SemanticService="0" Service="1"/>
+    <choice SemanticService="1" Service="1"/>
+    <choice SemanticService="2" Service="1"/>
+    <choice SemanticService="3" Service="1"/>
+    <choice SemanticService="4" Service="1"/>
+    <choice SemanticService="5" Service="1"/>
+    <choice SemanticService="6" Service="1"/>
+    <choice SemanticService="7" Service="1"/>
+  </arrivals>
+  <arrivals lam="175" resptime="0.3986" syscost="943.0">
+    <choice SemanticService="0" Service="4"/>
+    <choice SemanticService="1" Service="4"/>
+    <choice SemanticService="2" Service="4"/>
+    <choice SemanticService="3" Service="4"/>
+    <choice SemanticService="4" Service="4"/>
+    <choice SemanticService="5" Service="4"/>
+    <choice SemanticService="6" Service="4"/>
+    <choice SemanticService="7" Service="4"/>
+  </arrivals>
+</Results>

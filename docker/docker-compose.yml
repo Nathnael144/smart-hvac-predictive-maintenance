@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: hvac_mqtt_broker
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_data:/mosquitto/data
+    restart: unless-stopped
+
+  influxdb:
+    image: influxdb:1.8
+    container_name: hvac_influxdb_tsdb
+    ports:
+      - "8086:8086"
+    environment:
+      - INFLUXDB_DB=hvac_pdm
+      - INFLUXDB_HTTP_AUTH_ENABLED=false
+    volumes:
+      - influxdb_data:/var/lib/influxdb
+    restart: unless-stopped
+
+  edge_gateway:
+    image: python:3.10-slim
+    container_name: hvac_edge_gateway
+    depends_on:
+      - mosquitto
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+      - FCU_UNIT_ID=101
+    volumes:
+      - ../code:/app
+    command: sh -c "pip install -q paho-mqtt==2.1.0 && python /app/edge_gateway.py --cycles 300 --interval 0.1"
+
+  cloud_consumer:
+    image: python:3.10-slim
+    container_name: hvac_cloud_consumer
+    depends_on:
+      - mosquitto
+      - influxdb
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+      - INFLUX_URL=http://influxdb:8086
+      - INFLUX_DB=hvac_pdm
+      - SPILLOVER_PATH=/data/hvac_spillover.jsonl
+    volumes:
+      - ../code:/app
+      - spillover_data:/data
+    # exec lets Python receive the stop signal and save unsent records
+    command: sh -c "pip install -q paho-mqtt==2.1.0 && exec python /app/cloud_consumer.py"
+
+volumes:
+  mosquitto_data:
+  influxdb_data:
+  spillover_data:
