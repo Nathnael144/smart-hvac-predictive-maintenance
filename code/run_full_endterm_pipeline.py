@@ -2085,6 +2085,12 @@ def main() -> None:
         action="store_true",
         help="Also open the saved 300-DPI PNG files in the system default image viewer",
     )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for reproducible pipeline runs",
+    )
     args, _ = parser.parse_known_args()
     show_plots = not args.no_show
 
@@ -2095,7 +2101,7 @@ def main() -> None:
 
     # Module I
     print("[Module I]   Generating 49-scenario simulated FCU dataset (49,000 rows, 14 features)...")
-    df = generate_lbnl_fcu_dataset(steps_per_scen=1000, seed=42)
+    df = generate_lbnl_fcu_dataset(steps_per_scen=1000, seed=args.seed)
     ward_counts, heat_counts = run_heat_soft_constrained_clustering(df, k=6, c_min=6, c_max=12)
     storage_bench = run_storage_benchmark(df)
     print(f"             Ward clusters: {ward_counts} -> HEAT [6,12] clusters: {heat_counts}")
@@ -2103,20 +2109,20 @@ def main() -> None:
 
     # Module II
     print("[Module II]  Running Edge MAD Z-score screening, RbyE deadband & binary MQTT packing...")
-    mod2 = run_edge_mad_and_rbye(df, cycles=240, seed=42)
+    mod2 = run_edge_mad_and_rbye(df, cycles=240, seed=args.seed)
     print(f"             RbyE Packet Reduction: -{mod2['pkt_reduction_pct']}% | Wire BW: -{mod2['wire_bw_reduction_pct']}% | Spikes: {mod2['spikes_captured']}/{mod2['spikes_total']}")
 
     # Module III
     print("[Module III] Running 7-model AI benchmark, poisoning curve (0-35%), XAI & Quantile RUL...")
     with threadpool_limits(limits=4):  # small folds train faster on a few threads than on every core
-        mod3 = run_module_iii_ai_xai_rul(df, seed=42)
+        mod3 = run_module_iii_ai_xai_rul(df, seed=args.seed)
     hgb_row = mod3["ai_benchmark"][-1]
     print(f"             HistGBDT Macro-F1: {hgb_row['f1']}% (AUC {hgb_row['auc']}%) | RUL MAE: {mod3['rul_mae_h']} h (R2={mod3['rul_r2']}, PI80={mod3['rul_pi80_coverage_pct']}%)")
     print(f"             Top 3 XAI features: {mod3['xai_importance'][:3]}")
 
     # Module IV
     print("[Module IV]  Running distance-based HVAC control (S1-S4), congestion & ML pre-cooling...")
-    mod4 = run_module_iv_control_and_precool(seed=42)
+    mod4 = run_module_iv_control_and_precool(seed=args.seed)
     print(f"             15-min Load Forecast: R2={mod4['load_forecast_r2']}, MAE={mod4['load_forecast_mae_kw']} kW")
     print(f"             80-Person Surge Spikes: {mod4['surge_exp5']}")
 
